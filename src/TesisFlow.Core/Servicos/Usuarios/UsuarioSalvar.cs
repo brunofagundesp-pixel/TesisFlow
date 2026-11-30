@@ -22,7 +22,8 @@ namespace TesisFlow.Core.Servicos.Usuarios
                 Nome = nome,
                 Email = email,
                 SenhaHash = BCrypt.Net.BCrypt.HashPassword(senha),
-                Cargo = cargo
+                Cargo = NormalizarCargo(cargo),
+                IsAdmin = EhCargoAdmin(cargo)
             };
 
             return await _repositorio.AdicionarAsync(usuario);
@@ -34,7 +35,8 @@ namespace TesisFlow.Core.Servicos.Usuarios
                 ?? throw new KeyNotFoundException("Usuário não encontrado.");
 
             usuario.Nome = nome;
-            usuario.Cargo = cargo;
+            if (EhCargoAdmin(cargo)) usuario.IsAdmin = true;
+            usuario.Cargo = NormalizarCargo(cargo);
             if (foto != null) usuario.Foto = foto;
 
             return await _repositorio.AtualizarAsync(usuario);
@@ -55,8 +57,20 @@ namespace TesisFlow.Core.Servicos.Usuarios
             var usuario = await _repositorio.ObterPorIdAsync(id)
                 ?? throw new KeyNotFoundException("Usuário não encontrado.");
 
-            usuario.Cargo = string.IsNullOrWhiteSpace(cargo) ? null : cargo.Trim();
+            if (EhCargoAdmin(cargo)) usuario.IsAdmin = true;
+            usuario.Cargo = NormalizarCargo(cargo);
 
+            return await _repositorio.AtualizarAsync(usuario);
+        }
+
+        private static bool EhCargoAdmin(string? cargo) => string.Equals(cargo?.Trim(), "admin", StringComparison.OrdinalIgnoreCase);
+        private static string? NormalizarCargo(string? cargo) => string.IsNullOrWhiteSpace(cargo) || EhCargoAdmin(cargo) ? null : cargo.Trim();
+
+        public async Task<Usuario> DefinirAdminAsync(int id, bool isAdmin)
+        {
+            var usuario = await _repositorio.ObterPorIdAsync(id)
+                ?? throw new KeyNotFoundException("Usuário não encontrado.");
+            usuario.IsAdmin = isAdmin;
             return await _repositorio.AtualizarAsync(usuario);
         }
 

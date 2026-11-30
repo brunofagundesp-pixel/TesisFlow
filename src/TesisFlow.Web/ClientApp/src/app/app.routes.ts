@@ -12,6 +12,7 @@ import { TarefaDetalheComponent } from './features/tarefas/tarefa-detalhe-page';
 import { ProjetoConfiguracoesComponent } from './features/projetos/projeto-configuracoes';
 import { PerfilConfiguracoesComponent } from './features/perfil/perfil-configuracoes';
 import { AdminConfiguracoesComponent } from './features/admin/admin-configuracoes';
+import { AdminDashboardComponent } from './features/admin/admin-dashboard';
 import { LixeiraComponent } from './features/lixeira/lixeira';
 import { AuthGuard } from './core/guards/auth.guard';
 import { AdminGuard } from './core/guards/admin.guard';
@@ -35,7 +36,8 @@ export const routes: Routes = [
       { path: 'tarefas/:chave', component: TarefaDetalheComponent },
       { path: 'lixeira', component: LixeiraComponent },
       { path: 'configuracoes', component: PerfilConfiguracoesComponent },
-      { path: 'admin', component: AdminConfiguracoesComponent, canActivate: [AdminGuard] },
+      { path: 'admin/dashboard', component: AdminDashboardComponent, canActivate: [AdminGuard] },
+      { path: 'admin', component: AdminConfiguracoesComponent, canActivate: [AdminGuard], pathMatch: 'full' },
     ],
   },
   { path: '**', redirectTo: 'dashboard' },

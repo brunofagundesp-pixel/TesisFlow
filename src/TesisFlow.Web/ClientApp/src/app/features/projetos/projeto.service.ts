@@ -31,6 +31,10 @@ export class ProjetoService {
     return this.api.post<void>(`Projetos/${projetoId}/membros`, { email });
   }
 
+  convidarMembros(projetoId: number, usuarioIds: number[]): Observable<{ convidados: number }> {
+    return this.api.post<{ convidados: number }>(`Projetos/${projetoId}/membros/lote`, { usuarioIds });
+  }
+
   aceitarConvite(projetoId: number, usuarioId: number): Observable<void> {
     return this.api.put<void>(`Projetos/${projetoId}/membros/aceitar`, { usuarioId });
   }

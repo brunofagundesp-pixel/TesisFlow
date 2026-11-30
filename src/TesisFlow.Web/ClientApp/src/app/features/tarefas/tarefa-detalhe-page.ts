@@ -26,13 +26,14 @@ import { CategoriaService } from '../categorias/categoria.service';
 import { toDateTimeLocal, toUtcIso } from '../../core/utils/date.util';
 import { baixarEventoIcs } from '../../core/utils/calendar.util';
 import { membrosEfetivos } from '../../core/utils/projeto.util';
+import { ReacaoPickerComponent } from '../../shared/reacao-picker';
 
 interface EventoHistorico { icon: string; mensagem: string; autor: string; data: string; timestamp: number; }
 
 @Component({
   selector: 'app-tarefa-detalhe',
   standalone: true,
-  imports: [ReactiveFormsModule, RouterLink, MatFormFieldModule, MatInputModule, MatSelectModule, MatButtonModule, MatIconModule, MatExpansionModule, MatTooltipModule, DatePipe, ColegioSelectComponent, AuthUrlPipe],
+  imports: [ReactiveFormsModule, RouterLink, MatFormFieldModule, MatInputModule, MatSelectModule, MatButtonModule, MatIconModule, MatExpansionModule, MatTooltipModule, DatePipe, ColegioSelectComponent, AuthUrlPipe, ReacaoPickerComponent],
   templateUrl: './tarefa-detalhe-page.html',
   styleUrl: './tarefa-detalhe-page.scss',
 })

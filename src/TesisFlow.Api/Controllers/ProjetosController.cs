@@ -109,6 +109,21 @@ namespace TesisFlow.Api.Controllers
             }
         }
 
+        [HttpPost("{id}/membros/lote")]
+        public async Task<IActionResult> AdicionarMembros(int id, [FromBody] ConvidarMembrosDTO dto)
+        {
+            if (dto.UsuarioIds == null || dto.UsuarioIds.Count == 0) return BadRequest();
+            try
+            {
+                var convidados = await _salvar.AdicionarMembrosAsync(id, dto.UsuarioIds);
+                return Ok(new { convidados });
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return NotFound(new { mensagem = ex.Message });
+            }
+        }
+
         [HttpPut("{id}/membros/aceitar")]
         public async Task<IActionResult> AceitarConvite(int id, [FromBody] MembroAcaoDTO dto)
         {
@@ -142,5 +157,10 @@ namespace TesisFlow.Api.Controllers
             var idStr = User.FindFirstValue(ClaimTypes.NameIdentifier);
             return int.TryParse(idStr, out var id) ? id : 0;
         }
+    }
+
+    public class ConvidarMembrosDTO
+    {
+        public List<int> UsuarioIds { get; set; } = new();
     }
 }

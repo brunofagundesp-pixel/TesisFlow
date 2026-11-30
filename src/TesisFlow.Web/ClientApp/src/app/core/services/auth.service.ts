@@ -10,9 +10,18 @@ export class AuthService {
   private _usuario = signal<Usuario | null>(this.carregarDaStorage());
   readonly usuario = computed(() => this._usuario());
   readonly logado = computed(() => !!this._usuario());
-  readonly isMaster = computed(() => this._usuario()?.cargo?.toLowerCase() === 'admin');
+  readonly isMaster = computed(() => this._usuario()?.isAdmin === true);
 
-  constructor(private api: ApiService, private router: Router) {}
+  constructor(private api: ApiService, private router: Router) {
+    const usuarioSalvo = this._usuario();
+    if (usuarioSalvo?.id) {
+      this.api.get<Usuario>(`Usuarios/${usuarioSalvo.id}`).subscribe({
+        next: usuarioAtualizado => this.atualizarUsuario(usuarioAtualizado),
+        // Mantém a sessão local se a API estiver temporariamente indisponível.
+        error: () => undefined,
+      });
+    }
+  }
 
   login(dto: UsuarioLogin): Observable<{ token: string; usuario: Usuario }> {
     return this.api.post<{ token: string; usuario: Usuario }>('Auth/login', dto).pipe(

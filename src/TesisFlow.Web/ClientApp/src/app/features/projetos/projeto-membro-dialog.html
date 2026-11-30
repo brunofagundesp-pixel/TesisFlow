@@ -1,35 +1,38 @@
 <h2 mat-dialog-title class="convite-title">
   <span class="convite-title-icon"><mat-icon>person_add</mat-icon></span>
-  <span>Convidar membro</span>
+  <span>Convidar pessoas</span>
 </h2>
 
 <mat-dialog-content class="convite-content">
-  <p class="convite-subtitle">
-    Envie um convite por e-mail para o projeto <strong>{{ data.projetoNome }}</strong>.
-  </p>
-
-  <form [formGroup]="form" class="convite-form">
-    <label class="convite-label">E-mail do usuário</label>
-    <input
-      class="convite-input"
-      formControlName="email"
-      type="email"
-      placeholder="email@exemplo.com"
-      autofocus
-    />
-    @if (form.get('email')?.touched && form.get('email')?.invalid) {
-      <span class="convite-error">
-        @if (form.get('email')?.hasError('required')) {
-          E-mail é obrigatório.
-        } @else if (form.get('email')?.hasError('email')) {
-          E-mail inválido.
-        }
-      </span>
+  <p class="convite-subtitle">Selecione usuários ativos para convidar para <strong>{{ data.projetoNome }}</strong>.</p>
+  <input class="convite-input convite-busca" [(ngModel)]="busca" placeholder="Buscar por nome ou e-mail" />
+  <div class="convite-lista-cabecalho">
+    <span>{{ selecionados.size }} selecionado(s)</span>
+    <div class="convite-lista-acoes">
+      <button type="button" (click)="alternarTodos()" [disabled]="usuariosFiltrados.length === 0">{{ todosSelecionados ? 'Desmarcar todos' : 'Selecionar todos' }}</button>
+      <button type="button" class="convite-todos-btn" (click)="convidarTodos()" [disabled]="usuarios.length === 0 || carregando">Convidar todos</button>
+    </div>
+  </div>
+  <div class="convite-lista">
+    @if (carregando) {
+      <p class="convite-vazio">Carregando usuários...</p>
+    } @else if (usuariosFiltrados.length === 0) {
+      <p class="convite-vazio">Nenhum usuário ativo disponível para convidar.</p>
+    } @else {
+      @for (usuario of usuariosFiltrados; track usuario.id) {
+        <button type="button" class="convite-usuario" [class.convite-usuario--selecionado]="selecionados.has(usuario.id)" (click)="alternarUsuario(usuario.id)">
+          <span class="convite-checkbox"><mat-icon>{{ selecionados.has(usuario.id) ? 'check' : '' }}</mat-icon></span>
+          <span class="convite-avatar">{{ usuario.nome.charAt(0).toUpperCase() }}</span>
+          <span class="convite-usuario-info"><strong>{{ usuario.nome }}</strong><small>{{ usuario.email }}</small></span>
+        </button>
+      }
     }
-  </form>
+  </div>
 </mat-dialog-content>
 
 <mat-dialog-actions align="end" class="convite-actions">
   <button mat-button (click)="fechar()">Cancelar</button>
-  <button mat-flat-button color="primary" [disabled]="form.invalid" (click)="convidar()">Convidar</button>
+  <button mat-flat-button color="primary" [disabled]="selecionados.size === 0 || carregando" (click)="convidar()">
+    Convidar {{ selecionados.size ? '(' + selecionados.size + ')' : '' }}
+  </button>
 </mat-dialog-actions>

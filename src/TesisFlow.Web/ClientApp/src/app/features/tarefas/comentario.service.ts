@@ -7,6 +7,10 @@ import { Comentario, ComentarioSave, Reacao, ReacaoSave } from '../../core/model
 export class ComentarioService {
   constructor(private api: ApiService) {}
 
+  listarRecentes(take = 8): Observable<ComentarioRecente[]> {
+    return this.api.get<ComentarioRecente[]>(`Comentarios/recentes?take=${take}`);
+  }
+
   listar(tarefaId: number, skip = 0, take = 10): Observable<{ comentarios: Comentario[]; temMais: boolean }> {
     return this.api.get<{ comentarios: Comentario[]; temMais: boolean }>(`Comentarios/tarefa/${tarefaId}?skip=${skip}&take=${take}`);
   }
@@ -34,4 +38,18 @@ export class ComentarioService {
   listarReacoesVarias(comentarioIds: number[]): Observable<Record<number, Reacao[]>> {
     return this.api.get<Record<number, Reacao[]>>(`Comentarios/reacoes?ids=${comentarioIds.join(',')}`);
   }
+}
+
+export interface ComentarioRecente {
+  id: number;
+  texto: string;
+  tarefaId: number;
+  usuarioId: number;
+  usuarioNome: string;
+  dataCriacao: string;
+  tarefaChave?: string;
+  tarefaTitulo: string;
+  projetoNome: string;
+  projetoId: number;
+  membros: { usuarioId: number; usuarioNome: string; usuarioFoto?: string }[];
 }

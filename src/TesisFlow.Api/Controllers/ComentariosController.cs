@@ -36,6 +36,48 @@ namespace TesisFlow.Api.Controllers
             return Ok(new { resultado.Comentarios, resultado.TemMais });
         }
 
+        [HttpGet("recentes")]
+        public async Task<IActionResult> GetRecentes([FromQuery] int take = 8)
+        {
+            var usuarioId = UsuarioAtual();
+            if (usuarioId <= 0) return Unauthorized();
+            take = Math.Clamp(take, 1, 20);
+            var desde = DateTime.UtcNow.AddDays(-7);
+            var usuario = await _context.Usuarios.AsNoTracking().Where(u => u.Id == usuarioId).Select(u => new { u.Nome }).FirstOrDefaultAsync();
+            if (usuario == null) return Unauthorized();
+            var marcadorIdAspas = $"data-mention=\"{usuarioId}\"";
+            var marcadorIdAspasSimples = $"data-mention='{usuarioId}'";
+            var marcadorNome = "@" + usuario.Nome;
+            var recentes = await _context.Comentarios.AsNoTracking()
+                .Where(c => c.Ativo && c.ComentarioPaiId == null && c.DataCriacao >= desde && c.Tarefa.Ativo
+                    && (c.Tarefa.TarefaResponsaveis.Any(r => r.UsuarioId == usuarioId)
+                        || ((c.Tarefa.Projeto.LiderId == usuarioId || c.Tarefa.Projeto.Membros.Any(m => m.UsuarioId == usuarioId && m.Ativo
+                                && m.Status == TesisFlow.Modelo.Enums.StatusConvite.Aceito))
+                            && (c.Texto.Contains(marcadorIdAspas)
+                                || c.Texto.Contains(marcadorIdAspasSimples)
+                                || c.Texto.Contains(marcadorNome)))))
+                .OrderByDescending(c => c.DataCriacao)
+                .Take(take)
+                .Select(c => new {
+                    c.Id, c.Texto, c.TarefaId, c.UsuarioId,
+                    usuarioNome = c.Usuario.Nome,
+                    c.DataCriacao,
+                    tarefaChave = c.Tarefa.Chave,
+                    tarefaTitulo = c.Tarefa.Titulo,
+                    projetoNome = c.Tarefa.Projeto.Nome,
+                    projetoId = c.Tarefa.ProjetoId,
+                    membros = c.Tarefa.Projeto.Membros
+                        .Where(m => m.Ativo && m.Status == TesisFlow.Modelo.Enums.StatusConvite.Aceito)
+                        .Select(m => new {
+                            usuarioId = m.UsuarioId,
+                            usuarioNome = m.Usuario.Nome,
+                            usuarioFoto = m.Usuario.Foto
+                        })
+                })
+                .ToListAsync();
+            return Ok(recentes);
+        }
+
         [HttpPost]
         public async Task<IActionResult> Post([FromBody] ComentarioSalvarDTO dto)
         {

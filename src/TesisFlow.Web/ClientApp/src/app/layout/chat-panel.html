@@ -213,6 +213,9 @@
                 <span class="chat-contato-msg">{{ g.ultimaMensagem }}</span>
                 @if (g.naoLidas > 0) {
                   <span class="chat-badge">{{ g.naoLidas }}</span>
+                  <button type="button" class="chat-ir-nao-lida" title="Ir para a mensagem não lida mais recente" (click)="irParaUltimaNaoLidaGrupo(g.grupoId, $event)">
+                    <mat-icon>alternate_email</mat-icon>
+                  </button>
                 }
               </div>
             </div>
@@ -307,78 +310,106 @@
         @if (rotuloData) {
           <div class="chat-data-separador">{{ rotuloData }}</div>
         }
-        <div class="chat-msg" id="msg-{{ m.id }}" [class.chat-msg--meu]="m.remetenteId === meuId">
-          <div class="chat-msg-bubble" [class.chat-msg-bubble--meu]="m.remetenteId === meuId">
-            @if (ehGrupo && m.remetenteId !== meuId) {
-              <span class="chat-msg-nome">{{ m.remetenteNome }}</span>
-            }
-            @if (m.mensagemRespondida) {
-              <div class="chat-resposta-preview" (click)="rolarParaMensagem(m.mensagemRespondida.id)">
-                <span class="chat-resposta-nome">{{ m.mensagemRespondida.remetenteNome }}</span>
-                <span class="chat-resposta-texto">{{ m.mensagemRespondida.audio ? '[Áudio]' : m.mensagemRespondida.imagem ? '[Imagem]' : m.mensagemRespondida.texto }}</span>
-              </div>
-            }
-            @if (m.vinculo) {
-              <div class="chat-vinculo" (click)="abrirVinculo(m.vinculo)">
-                <span class="chat-vinculo-icone"><mat-icon>{{ m.vinculo.icone || 'task' }}</mat-icon></span>
-                <div class="chat-vinculo-info">
-                  <span class="chat-vinculo-titulo">{{ m.vinculo.titulo }}</span>
-                  @if (m.vinculo.subtitulo) {
-                    <span class="chat-vinculo-sub">{{ m.vinculo.subtitulo }}</span>
-                  }
-                </div>
-                <mat-icon class="chat-vinculo-seta">chevron_right</mat-icon>
-              </div>
-            } @else if (m.imagem) {
-              <img class="chat-imagem-mini" [src]="m.imagem | authUrl" alt="" (click)="abrirImagem(m)" />
-            } @else if (m.audio) {
-              <div class="chat-audio">
-                <audio #player
-                  [src]="m.audio | authUrl"
-                  preload="metadata"
-                  (loadedmetadata)="aoCarregarMetadata(m, player)"
-                  (timeupdate)="aoAtualizarTempo(m, player)"
-                  (play)="aoPlay(m)"
-                  (pause)="aoPause(m)"
-                  (ended)="aoEnded(m)"></audio>
-                <button class="chat-audio-play" (click)="alternarPlay(m, player)">
-                  <mat-icon>{{ estaTocando(m) ? 'pause' : 'play_arrow' }}</mat-icon>
-                </button>
-                <div class="chat-audio-main">
-                  <div class="chat-audio-barra" (click)="buscarNoAudio($event, m, player)">
-                    <div class="chat-audio-progresso" [style.width.%]="progressoAudio(m)"></div>
-                  </div>
-                  <div class="chat-audio-meta">
-                    <span class="chat-audio-tempo">{{ tempoAtualAudio(m) }}</span>
-                    <button class="chat-audio-velocidade" (click)="alternarVelocidade(m, player)">{{ rotuloVelocidade(m) }}</button>
-                    <span class="chat-audio-tempo chat-audio-tempo--total">{{ duracaoTotalAudio(m) }}</span>
-                  </div>
-                </div>
-              </div>
-            } @else {
-              <span class="chat-msg-texto">{{ m.texto }}</span>
-            }
-            <div class="chat-msg-rodape">
-              <span class="chat-msg-data">{{ m.data | date:'HH:mm' }}</span>
-              @if (ehGrupo && m.remetenteId === meuId) {
-                <mat-icon class="chat-msg-check check-lida" [matTooltip]="statusGrupo(m)" matTooltipPosition="above">done_all</mat-icon>
-                <span class="chat-msg-lida-por">Lida por {{ m.lidaPor ?? 0 }}</span>
-              } @else if (m.remetenteId === meuId) {
-                <mat-icon
-                  class="chat-msg-check"
-                  [class.check-entregue]="m.entregue && !m.lida"
-                  [class.check-lida]="m.lida"
-                  [matTooltip]="statusMensagem(m)"
-                  matTooltipPosition="above"
-                >{{ (m.entregue || m.lida) ? 'done_all' : 'done' }}</mat-icon>
+        <div class="chat-msg" id="msg-{{ m.id }}" [class.chat-msg--meu]="m.remetenteId === meuId" [class.chat-msg--com-reacoes]="reacoesMensagem(m.id).length > 0">
+          <div class="chat-msg-conteudo" [class.chat-msg-conteudo--meu]="m.remetenteId === meuId">
+            <div class="chat-msg-bubble" [class.chat-msg-bubble--meu]="m.remetenteId === meuId">
+              @if (ehGrupo && m.remetenteId !== meuId) {
+                <span class="chat-msg-nome">{{ m.remetenteNome }}</span>
               }
+              @if (m.mensagemRespondida) {
+                <div class="chat-resposta-preview" (click)="rolarParaMensagem(m.mensagemRespondida.id)">
+                  <span class="chat-resposta-nome">{{ m.mensagemRespondida.remetenteNome }}</span>
+                  <span class="chat-resposta-texto">{{ m.mensagemRespondida.audio ? '[Áudio]' : m.mensagemRespondida.imagem ? '[Imagem]' : m.mensagemRespondida.texto }}</span>
+                </div>
+              }
+              @if (m.vinculo) {
+                <div class="chat-vinculo" (click)="abrirVinculo(m.vinculo)">
+                  <span class="chat-vinculo-icone"><mat-icon>{{ m.vinculo.icone || 'task' }}</mat-icon></span>
+                  <div class="chat-vinculo-info">
+                    <span class="chat-vinculo-titulo">{{ m.vinculo.titulo }}</span>
+                    @if (m.vinculo.subtitulo) {
+                      <span class="chat-vinculo-sub">{{ m.vinculo.subtitulo }}</span>
+                    }
+                  </div>
+                  <mat-icon class="chat-vinculo-seta">chevron_right</mat-icon>
+                </div>
+              } @else if (m.imagem) {
+                <img class="chat-imagem-mini" [src]="m.imagem | authUrl" alt="" (click)="abrirImagem(m)" />
+              } @else if (m.audio) {
+                <div class="chat-audio">
+                  <audio #player
+                    [src]="m.audio | authUrl"
+                    preload="metadata"
+                    (loadedmetadata)="aoCarregarMetadata(m, player)"
+                    (timeupdate)="aoAtualizarTempo(m, player)"
+                    (play)="aoPlay(m)"
+                    (pause)="aoPause(m)"
+                    (ended)="aoEnded(m)"></audio>
+                  <button class="chat-audio-play" (click)="alternarPlay(m, player)">
+                    <mat-icon>{{ estaTocando(m) ? 'pause' : 'play_arrow' }}</mat-icon>
+                  </button>
+                  <div class="chat-audio-main">
+                    <div class="chat-audio-barra" (click)="buscarNoAudio($event, m, player)">
+                      <div class="chat-audio-progresso" [style.width.%]="progressoAudio(m)"></div>
+                    </div>
+                    <div class="chat-audio-meta">
+                      <span class="chat-audio-tempo">{{ tempoAtualAudio(m) }}</span>
+                      <button class="chat-audio-velocidade" (click)="alternarVelocidade(m, player)">{{ rotuloVelocidade(m) }}</button>
+                      <span class="chat-audio-tempo chat-audio-tempo--total">{{ duracaoTotalAudio(m) }}</span>
+                    </div>
+                  </div>
+                </div>
+              } @else {
+                <span class="chat-msg-texto">{{ m.texto }}</span>
+              }
+              <div class="chat-msg-rodape">
+                <span class="chat-msg-data">{{ m.data | date:'HH:mm' }}</span>
+                @if (ehGrupo && m.remetenteId === meuId) {
+                  <mat-icon class="chat-msg-check check-lida" [matTooltip]="statusGrupo(m)" matTooltipPosition="above">done_all</mat-icon>
+                  <span class="chat-msg-lida-por">Lida por {{ m.lidaPor ?? 0 }}</span>
+                } @else if (m.remetenteId === meuId) {
+                  <mat-icon
+                    class="chat-msg-check"
+                    [class.check-entregue]="m.entregue && !m.lida"
+                    [class.check-lida]="m.lida"
+                    [matTooltip]="statusMensagem(m)"
+                    matTooltipPosition="above"
+                  >{{ (m.entregue || m.lida) ? 'done_all' : 'done' }}</mat-icon>
+                }
+              </div>
             </div>
+            @if (reacoesMensagem(m.id).length > 0) {
+              <div class="chat-msg-reacoes">
+                @for (reacao of reacoesMensagem(m.id); track reacao.emoji) {
+                  <button
+                    type="button"
+                    class="chat-msg-reacao-chip"
+                    [class.chat-msg-reacao-chip--ativa]="usuarioReagiu(m.id, reacao.emoji)"
+                    (click)="reagirMensagem(m, reacao.emoji)"
+                    [matTooltip]="nomesReacao(reacao)"
+                    matTooltipPosition="above">
+                    <span>{{ reacao.emoji }}</span>
+                    @if (reacao.quantidade > 1) {
+                      <span class="chat-msg-reacao-qtd">{{ reacao.quantidade }}</span>
+                    }
+                  </button>
+                }
+              </div>
+            }
           </div>
-          @if (!ehGrupo) {
+          <div class="chat-msg-acoes">
+            @if (m.id > 0) {
+              <app-reacao-picker
+                [emojis]="emojisReacao"
+                [active]="minhaReacaoMensagem(m.id)"
+                [sempreIconeGenerico]="true"
+                variante="chat"
+                (selecionar)="reagirMensagem(m, $event)"></app-reacao-picker>
+            }
             <button class="chat-responder-btn" (click)="responder(m)" title="Responder">
               <mat-icon>reply</mat-icon>
             </button>
-          }
+          </div>
         </div>
       }
       @if (digitandoAtivo) {
@@ -428,17 +459,28 @@
         <button class="chat-mic-btn" (click)="iniciarGravacao()" title="Gravar áudio">
           <mat-icon>mic</mat-icon>
         </button>
-        <textarea
-          class="chat-input"
-          placeholder="Digite uma mensagem..."
-          [(ngModel)]="novaMensagem"
-          (keydown)="onKeydown($event)"
-          (input)="onInput()"
-          (paste)="onPaste($event)"
-          cdkTextareaAutosize
-          cdkAutosizeMinRows="1"
-          cdkAutosizeMaxRows="5"
-        ></textarea>
+        <div class="chat-input-mention-wrap">
+          <textarea
+            class="chat-input"
+            placeholder="Digite uma mensagem..."
+            [(ngModel)]="novaMensagem"
+            (keydown)="onKeydown($event)"
+            (input)="onInput($event)"
+            (paste)="onPaste($event)"
+            cdkTextareaAutosize
+            cdkAutosizeMinRows="1"
+            cdkAutosizeMaxRows="5"
+          ></textarea>
+          @if (ehGrupo) {
+            <app-mencao-dropdown
+              [membros]="membrosMencaoChat"
+              [termo]="termoMencaoChat"
+              [visivel]="mostrarMencaoChat"
+              [top]="-220"
+              [left]="4"
+              (selecionado)="selecionarMencaoChat($event)"></app-mencao-dropdown>
+          }
+        </div>
         <button class="chat-enviar" (click)="enviar()" [disabled]="!novaMensagem.trim()">
           <mat-icon>send</mat-icon>
         </button>

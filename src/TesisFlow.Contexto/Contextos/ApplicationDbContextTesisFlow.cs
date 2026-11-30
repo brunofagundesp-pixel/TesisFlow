@@ -29,6 +29,7 @@ namespace TesisFlow.Contexto.Contextos
         public DbSet<GrupoChat> GrupoChats { get; set; } = null!;
         public DbSet<GrupoChatParticipante> GrupoChatParticipantes { get; set; } = null!;
         public DbSet<MensagemLeitura> MensagemLeituras { get; set; } = null!;
+        public DbSet<MensagemReacao> MensagemReacoes { get; set; } = null!;
         public DbSet<ColegioNota> ColegioNotas { get; set; } = null!;
         public DbSet<Atendimento> Atendimentos { get; set; } = null!;
         public DbSet<Contato> Contatos { get; set; } = null!;
@@ -54,6 +55,7 @@ namespace TesisFlow.Contexto.Contextos
             modelBuilder.ApplyConfiguration(new GrupoChatEntityConfiguracao());
             modelBuilder.ApplyConfiguration(new GrupoChatParticipanteEntityConfiguracao());
             modelBuilder.ApplyConfiguration(new MensagemLeituraEntityConfiguracao());
+            modelBuilder.ApplyConfiguration(new MensagemReacaoEntityConfiguracao());
             modelBuilder.ApplyConfiguration(new ColegioNotaEntityConfiguracao());
             modelBuilder.ApplyConfiguration(new AtendimentoEntityConfiguracao());
             modelBuilder.ApplyConfiguration(new ContatoEntityConfiguracao());

@@ -449,15 +449,30 @@ export class AppLayoutComponent implements OnInit, OnDestroy {
   }
 
   abrirGlobalTaskDialog() {
+    const projetoMatch = this.router.url.match(/^\/projetos\/(\d+)\/kanban/);
+    const projetoId = projetoMatch ? Number(projetoMatch[1]) : undefined;
+    const projeto = projetoId ? this.projetos.find(p => p.id === projetoId) : undefined;
+    const colegioMatch = this.router.url.match(/^\/clientes\/(\d+)/);
+    const colegio = colegioMatch ? this.colegios.find(c => c.id === Number(colegioMatch[1])) : undefined;
     const dialogRef = this.dialog.open(GlobalTaskDialogComponent, {
       width: '640px',
-      data: { criadorId: this.auth.usuario()!.id },
+      data: { criadorId: this.auth.usuario()!.id, projetoId, projeto, colegio: colegio ? { id: colegio.id, nome: colegio.nome } : null },
     });
 
     dialogRef.afterClosed().subscribe(result => {
       if (result) {
         this.tarefaService.criar(result).subscribe({
-          next: () => this.router.navigate(['/projetos', result.projetoId, 'kanban']),
+          next: tarefa => {
+            const estavaNoMeuDia = this.router.url.startsWith('/meu-dia');
+            if (estavaNoMeuDia) {
+              const usuarioId = this.auth.usuario()?.id;
+              if (usuarioId) this.tarefaService.alternarMeuDia(tarefa.id, usuarioId).subscribe({
+                next: () => this.meuDiaService.recarregar(),
+                error: () => this.meuDiaService.recarregar(),
+              });
+            }
+            if (!estavaNoMeuDia) this.router.navigate(['/projetos', result.projetoId, 'kanban']);
+          },
           error: err => console.error('Erro ao criar tarefa:', err),
         });
       }

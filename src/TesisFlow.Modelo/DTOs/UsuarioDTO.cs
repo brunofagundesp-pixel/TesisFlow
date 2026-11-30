@@ -8,6 +8,7 @@ namespace TesisFlow.Modelo.DTOs
         public string? Foto { get; set; }
         public string? Banner { get; set; }
         public string? Cargo { get; set; }
+        public bool IsAdmin { get; set; }
         public bool Ativo { get; set; }
     }
 
@@ -17,6 +18,7 @@ namespace TesisFlow.Modelo.DTOs
         public string Nome { get; set; } = string.Empty;
         public string Email { get; set; } = string.Empty;
         public string? Cargo { get; set; }
+        public bool IsAdmin { get; set; }
         public string? TesisCcSid { get; set; }
         public bool Ativo { get; set; }
     }

@@ -1,0 +1,82 @@
+<main class="admin-dashboard">
+  <header class="dash-header">
+    <div><a routerLink="/admin" class="back-link"><mat-icon>arrow_back</mat-icon> Administração</a><h1>Dashboard administrativo</h1><p>{{ rotuloPeriodoAtivo() }}</p></div>
+  </header>
+  @if (carregando()) { <div class="dash-message">Carregando indicadores...</div> }
+  @else if (erro()) { <div class="dash-message">Não foi possível carregar os indicadores. <button (click)="carregar()">Tentar novamente</button></div> }
+  @else if (dados(); as d) {
+    <section class="filter-panel" [class.filter-panel--collapsed]="!filtrosAbertos()">
+      <button type="button" class="filter-heading" (click)="alternarFiltros()" [attr.aria-expanded]="filtrosAbertos()">
+        <span class="filter-heading-icon"><mat-icon>filter_list</mat-icon></span>
+        <span class="filter-heading-copy"><strong>Filtros do painel</strong><small>Combine critérios para refinar indicadores, gráficos e atividade.</small></span>
+        @if (filtrosAtivos() > 0) { <span class="filter-count">{{ filtrosAtivos() }} ativos</span> }
+        <span class="filter-expand"><mat-icon>{{ filtrosAbertos() ? 'expand_less' : 'expand_more' }}</mat-icon>{{ filtrosAbertos() ? 'Recolher' : 'Expandir' }}</span>
+      </button>
+      @if (filtrosAbertos()) {
+      <div class="filter-content">
+      <div class="filter-grid">
+        <div class="filter-field filter-period">
+          <label>Período rápido</label>
+          <div class="period-control" [class.period-control--inativo]="usaDatasPersonalizadas()">
+            <span class="period-label"><mat-icon>calendar_month</mat-icon>Últimos</span>
+            <div class="period-options" role="group" aria-label="Período rápido">
+              <button type="button" [class.selected]="filtros.dias === 7 && !usaDatasPersonalizadas()" [attr.aria-pressed]="filtros.dias === 7 && !usaDatasPersonalizadas()" (click)="selecionarPeriodo(7)"><strong>7</strong><span>dias</span></button>
+              <button type="button" [class.selected]="filtros.dias === 30 && !usaDatasPersonalizadas()" [attr.aria-pressed]="filtros.dias === 30 && !usaDatasPersonalizadas()" (click)="selecionarPeriodo(30)"><strong>30</strong><span>dias</span></button>
+            </div>
+          </div>
+        </div>
+        <div class="filter-field"><label for="dash-inicio">Data inicial</label><input id="dash-inicio" type="date" [(ngModel)]="filtros.inicio" /></div>
+        <div class="filter-field"><label for="dash-fim">Data final</label><input id="dash-fim" type="date" [(ngModel)]="filtros.fim" /></div>
+        <div class="filter-field"><label for="dash-escola">Escola</label><select id="dash-escola" [(ngModel)]="filtros.escola"><option value="">Todas as escolas</option>@for (escola of d.escolasDisponiveis; track escola) { <option [value]="escola">{{ escola }}</option> }</select></div>
+        <div class="filter-field"><label for="dash-projeto">Projeto</label><select id="dash-projeto" [(ngModel)]="filtros.projetoId"><option value="">Todos os projetos</option>@for (projeto of d.projetosDisponiveis; track projeto.id) { <option [value]="projeto.id">{{ projeto.nome }}</option> }</select></div>
+        <div class="filter-field"><label for="dash-usuario">Usuário</label><select id="dash-usuario" [(ngModel)]="filtros.usuarioId"><option value="">Todos os usuários</option>@for (usuario of d.usuariosDisponiveis; track usuario.id) { <option [value]="usuario.id">{{ usuario.nome }}{{ usuario.ativo ? '' : ' (inativo)' }}</option> }</select></div>
+        <div class="filter-field"><label for="dash-vinculo">Vínculo do usuário</label><select id="dash-vinculo" [(ngModel)]="filtros.vinculo"><option value="todos">Qualquer envolvimento</option><option value="criador">Criou a tarefa</option><option value="responsavel">Responsável</option><option value="comentou">Comentou na tarefa</option></select></div>
+        <div class="filter-field"><label for="dash-status">Status da tarefa</label><select id="dash-status" [(ngModel)]="filtros.status"><option value="">Todos os status</option><option value="1">Backlog</option><option value="2">A fazer</option><option value="3">Em andamento</option><option value="4">Em revisão</option><option value="5">Concluída</option><option value="6">Cancelada</option></select></div>
+        <div class="filter-field"><label for="dash-prioridade">Prioridade</label><select id="dash-prioridade" [(ngModel)]="filtros.prioridade"><option value="">Todas as prioridades</option><option value="1">Baixa</option><option value="2">Média</option><option value="3">Alta</option><option value="4">Crítica</option></select></div>
+        <div class="filter-field filter-search"><label for="dash-busca">Buscar tarefa</label><div class="search-box"><mat-icon>search</mat-icon><input id="dash-busca" type="search" [(ngModel)]="filtros.busca" placeholder="Título ou código da tarefa" (keyup.enter)="aplicarFiltros()" /></div></div>
+      </div>
+      <div class="filter-actions"><span>O período considera a data de criação das tarefas; comentários são contados nas tarefas desse período. Status, abertas e backlog mostram a situação atual.</span><div><button type="button" class="clear-filters" (click)="limparFiltros()"><mat-icon>restart_alt</mat-icon>Limpar</button><button type="button" class="apply-filters" (click)="aplicarFiltros()"><mat-icon>filter_alt</mat-icon>Aplicar filtros</button></div></div>
+      </div>
+      }
+    </section>
+    <section class="metric-grid">
+      <article class="metric"><mat-icon>add_task</mat-icon><span>Tarefas criadas</span><strong>{{ d.tarefasCriadas }}</strong></article>
+      <article class="metric"><mat-icon>pending_actions</mat-icon><span>Tarefas abertas</span><strong>{{ d.tarefasAbertas }}</strong></article>
+      <article class="metric"><mat-icon>task_alt</mat-icon><span>Concluídas (criadas no período)</span><strong>{{ d.tarefasResolvidas }}</strong></article>
+      <article class="metric"><mat-icon>inventory_2</mat-icon><span>Backlog atual</span><strong>{{ d.backlog }}</strong></article>
+      <article class="metric"><mat-icon>forum</mat-icon><span>Comentários</span><strong>{{ d.comentarios }}</strong></article>
+      <article class="metric"><mat-icon>group</mat-icon><span>Usuários ativos</span><strong>{{ d.usuariosAtivos }}</strong></article>
+    </section>
+    <section class="charts-section">
+      <div class="charts-heading"><div><h2>Análise visual</h2><p>Alterne entre gráficos de barras e pizza</p></div>
+        <div class="chart-control" role="group" aria-label="Formato dos gráficos">
+          <button type="button" [class.selected]="modoGrafico() === 'bars'" [attr.aria-pressed]="modoGrafico() === 'bars'" (click)="definirModo('bars')"><mat-icon>bar_chart</mat-icon><span>Barras</span></button>
+          <button type="button" [class.selected]="modoGrafico() === 'pie'" [attr.aria-pressed]="modoGrafico() === 'pie'" (click)="definirModo('pie')"><mat-icon>pie_chart</mat-icon><span>Pizza</span></button>
+        </div>
+      </div>
+      <div class="chart-grid" [class.pie-mode]="modoGrafico() === 'pie'">
+        @for (grafico of graficos(); track grafico.key) {
+          <article class="chart-card">
+            <h3><mat-icon>{{ grafico.icon }}</mat-icon>{{ grafico.title }}</h3>
+            @if (grafico.items.length) {
+              @if (modoGrafico() === 'pie') {
+                <div class="pie-content"><div class="pie-chart" [style.background]="gradientePizza(grafico.items)"><div class="pie-hole"><strong>{{ totalItens(grafico.items) }}</strong><span>itens</span></div></div>
+                  <div class="pie-legend">@for (item of grafico.items; track item.label) { <div class="legend-row"><i [style.background]="item.color"></i><span>{{ item.label }}</span><b>{{ item.value }}</b></div> }</div>
+                </div>
+              } @else {
+                <div class="bar-chart">@for (item of grafico.items; track item.label) { <div class="chart-bar-row"><span class="chart-bar-label" [title]="item.label">{{ item.label }}</span><div class="chart-bar-track"><i [style.width]="largura(item.value, grafico.items)" [style.background]="item.color"></i></div><b>{{ item.value }}</b></div> }</div>
+              }
+            } @else { <p class="chart-empty">Sem dados para este período.</p> }
+          </article>
+        }
+      </div>
+    </section>
+    <section class="dash-panels">
+      <article class="dash-panel activity-panel"><h2><mat-icon>groups</mat-icon>Atividade por usuário</h2>
+        <div class="table-scroll"><table><thead><tr><th>Usuário</th><th>Tarefas criadas</th><th>Abertas criadas</th><th>Abertas atribuídas</th><th>Comentários nas tarefas filtradas</th></tr></thead><tbody>
+          @for (u of d.tarefasPorUsuario; track u.id) { <tr><td><strong>{{ nomeUsuario(u) }}</strong><small>{{ u.email || '—' }}</small><div class="user-bar"><i [style.width]="larguraAtividadeUsuario(u)"></i></div></td><td>{{ u.tarefasCriadas }}</td><td>{{ u.tarefasAbertasCriadas }}</td><td>{{ u.tarefasAbertasAtribuidas }}</td><td>{{ u.comentarios }}</td></tr> }
+        </tbody></table></div>
+      </article>
+    </section>
+  }
+</main>

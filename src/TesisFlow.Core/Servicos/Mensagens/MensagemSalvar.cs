@@ -116,7 +116,7 @@ namespace TesisFlow.Core.Servicos.Mensagens
             return await _repositorio.AdicionarMensagemGrupoAsync(mensagem, grupoId);
         }
 
-        public async Task<Mensagem> EnviarAudioGrupoAsync(int remetenteId, int grupoId, string audioUrl, int duracao)
+        public async Task<Mensagem> EnviarAudioGrupoAsync(int remetenteId, int grupoId, string audioUrl, int duracao, int? mensagemRespondidaId = null)
         {
             var mensagem = new Mensagem
             {
@@ -125,6 +125,7 @@ namespace TesisFlow.Core.Servicos.Mensagens
                 Lida = false,
                 Audio = audioUrl,
                 AudioDuracao = duracao,
+                MensagemRespondidaId = mensagemRespondidaId,
             };
 
             return await _repositorio.AdicionarMensagemGrupoAsync(mensagem, grupoId);

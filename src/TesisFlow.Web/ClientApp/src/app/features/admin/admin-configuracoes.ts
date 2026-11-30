@@ -28,6 +28,7 @@ export class AdminConfiguracoesComponent implements OnInit {
   carregando = signal(true);
   salvandoId = signal<number | null>(null);
   salvandoCargoId = signal<number | null>(null);
+  salvandoAdminId = signal<number | null>(null);
   criando = signal(false);
   excluindoId = signal<number | null>(null);
 
@@ -124,6 +125,24 @@ export class AdminConfiguracoesComponent implements OnInit {
       },
     });
   }
+
+  salvarAdmin(usuario: UsuarioAdmin, isAdmin: boolean): void {
+    this.salvandoAdminId.set(usuario.id);
+    this.usuarioService.definirAdmin(usuario.id, isAdmin).subscribe({
+      next: (atualizado) => {
+        usuario.isAdmin = atualizado.isAdmin;
+        this.salvandoAdminId.set(null);
+        this.snackbar.open(`Acesso de administrador ${isAdmin ? 'concedido a' : 'removido de'} ${usuario.nome}.`, 'OK', { duration: 3000 });
+      },
+      error: (e: any) => {
+        this.carregar();
+        this.salvandoAdminId.set(null);
+        this.snackbar.open(e.error?.mensagem || 'Não foi possível alterar o acesso.', 'OK', { duration: 4000 });
+      },
+    });
+  }
+
+  salvandoAdmin(usuario: UsuarioAdmin): boolean { return this.salvandoAdminId() === usuario.id; }
 
   excluir(usuario: UsuarioAdmin): void {
     const ref = this.dialog.open(ConfirmarSimplesDialogComponent, {

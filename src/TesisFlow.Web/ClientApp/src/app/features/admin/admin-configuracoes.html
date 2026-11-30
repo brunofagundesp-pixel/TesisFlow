@@ -27,8 +27,8 @@
               <input matInput type="password" [(ngModel)]="novoUsuario.senha" placeholder="Mínimo 6 caracteres" />
             </mat-form-field>
             <mat-form-field appearance="outline">
-              <mat-label>Cargo</mat-label>
-              <input matInput [(ngModel)]="novoUsuario.cargo" placeholder="ex.: admin" />
+              <mat-label>Cargo profissional</mat-label>
+              <input matInput [(ngModel)]="novoUsuario.cargo" placeholder="ex.: Professor" />
             </mat-form-field>
             <button mat-flat-button color="primary" (click)="criarUsuario()" [disabled]="criando()">
               <mat-icon>{{ criando() ? 'hourglass_empty' : 'person_add' }}</mat-icon>
@@ -59,10 +59,11 @@
                 </div>
 
                 <div class="admin-acoes">
+                  <label class="admin-flag"><input type="checkbox" [checked]="u.isAdmin" [disabled]="salvandoAdmin(u)" (change)="salvarAdmin(u, $any($event.target).checked)" /> Administrador</label>
                   <div class="admin-cargo-edit">
                     <mat-form-field appearance="outline" class="admin-cargo-input">
-                      <mat-label>Cargo</mat-label>
-                      <input matInput [(ngModel)]="cargos[u.id]" placeholder="ex.: admin" />
+                      <mat-label>Cargo profissional</mat-label>
+                      <input matInput [(ngModel)]="cargos[u.id]" placeholder="ex.: Professor" />
                     </mat-form-field>
                     <button mat-flat-button color="primary" (click)="salvarCargo(u)" [disabled]="salvandoCargo(u)">
                       <mat-icon>{{ salvandoCargo(u) ? 'hourglass_empty' : 'save' }}</mat-icon>

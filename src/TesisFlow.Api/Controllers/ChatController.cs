@@ -1,6 +1,8 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.SignalR;
+using Microsoft.EntityFrameworkCore;
+using TesisFlow.Contexto.Contextos;
 using TesisFlow.Api.Hubs;
 using TesisFlow.Api.Services;
 using TesisFlow.Core.Servicos.Mensagens;
@@ -22,20 +24,218 @@ namespace TesisFlow.Api.Controllers
             ".jpg", ".jpeg", ".png", ".webp", ".gif"
         };
 
+        private static readonly SemaphoreSlim TabelaReacoesLock = new(1, 1);
+        private static volatile bool _tabelaReacoesGarantida;
+
         private readonly MensagemConsultar _consultar;
         private readonly MensagemSalvar _salvar;
         private readonly UsuarioConsultar _usuarioConsultar;
         private readonly IHubContext<ChatHub> _hubContext;
         private readonly CaminhosService _caminhos;
+        private readonly ApplicationDbContextTesisFlow _db;
 
-        public ChatController(MensagemConsultar consultar, MensagemSalvar salvar, UsuarioConsultar usuarioConsultar, IHubContext<ChatHub> hubContext, CaminhosService caminhos)
+        public ChatController(MensagemConsultar consultar, MensagemSalvar salvar, UsuarioConsultar usuarioConsultar, IHubContext<ChatHub> hubContext, CaminhosService caminhos, ApplicationDbContextTesisFlow db)
         {
             _consultar = consultar;
             _salvar = salvar;
             _usuarioConsultar = usuarioConsultar;
             _hubContext = hubContext;
             _caminhos = caminhos;
+            _db = db;
         }
+
+        [HttpGet("grupo/{grupoId}/reacoes")]
+        public async Task<IActionResult> ReacoesGrupo(int grupoId, [FromQuery] int usuarioId)
+        {
+            if (usuarioId != UsuarioAtual() || !await _consultar.UsuarioEhParticipanteAsync(grupoId, usuarioId)) return Forbid();
+            await GarantirTabelaReacoesAsync();
+            var rows = await _db.MensagemReacoes.AsNoTracking()
+                .Where(r => r.Ativo && r.Mensagem.Ativo && r.Mensagem.GrupoId == grupoId)
+                .Select(r => new ReacaoMensagemRow(r.MensagemId, r.Emoji, r.UsuarioId, r.Usuario.Nome))
+                .ToListAsync();
+            return Ok(AgruparReacoesPorMensagem(rows));
+        }
+
+        [HttpGet("conversas/{usuarioA}/{usuarioB}/reacoes")]
+        public async Task<IActionResult> ReacoesConversa(int usuarioA, int usuarioB)
+        {
+            if (usuarioA != UsuarioAtual()) return Forbid();
+            await GarantirTabelaReacoesAsync();
+            var rows = await _db.MensagemReacoes.AsNoTracking()
+                .Where(r => r.Ativo && r.Mensagem.Ativo && r.Mensagem.GrupoId == null &&
+                    ((r.Mensagem.RemetenteId == usuarioA && r.Mensagem.DestinatarioId == usuarioB) ||
+                     (r.Mensagem.RemetenteId == usuarioB && r.Mensagem.DestinatarioId == usuarioA)))
+                .Select(r => new ReacaoMensagemRow(r.MensagemId, r.Emoji, r.UsuarioId, r.Usuario.Nome))
+                .ToListAsync();
+            return Ok(AgruparReacoesPorMensagem(rows));
+        }
+
+        [HttpPost("grupo/{grupoId}/mensagem/{mensagemId}/reacao")]
+        public async Task<IActionResult> ReagirGrupo(int grupoId, int mensagemId, [FromBody] ReacaoMensagemDTO dto)
+        {
+            var usuarioId = UsuarioAtual();
+            if (dto.UsuarioId != usuarioId || !await _consultar.UsuarioEhParticipanteAsync(grupoId, usuarioId)) return Forbid();
+            var mensagem = await _db.Mensagens.FirstOrDefaultAsync(m => m.Id == mensagemId && m.GrupoId == grupoId && m.Ativo);
+            if (mensagem == null) return NotFound();
+            return await ProcessarReacaoMensagemAsync(mensagem, usuarioId, dto.Emoji);
+        }
+
+        [HttpPost("mensagem/{mensagemId}/reacao")]
+        public async Task<IActionResult> ReagirMensagem(int mensagemId, [FromBody] ReacaoMensagemDTO dto)
+        {
+            var usuarioId = UsuarioAtual();
+            if (dto.UsuarioId != usuarioId) return Forbid();
+            var mensagem = await _db.Mensagens.FirstOrDefaultAsync(m => m.Id == mensagemId && m.Ativo);
+            if (mensagem == null) return NotFound();
+
+            if (mensagem.GrupoId.HasValue)
+            {
+                if (!await _consultar.UsuarioEhParticipanteAsync(mensagem.GrupoId.Value, usuarioId)) return Forbid();
+            }
+            else if (mensagem.RemetenteId != usuarioId && mensagem.DestinatarioId != usuarioId)
+            {
+                return Forbid();
+            }
+
+            return await ProcessarReacaoMensagemAsync(mensagem, usuarioId, dto.Emoji);
+        }
+
+        private async Task GarantirTabelaReacoesAsync()
+        {
+            if (_tabelaReacoesGarantida) return;
+            await TabelaReacoesLock.WaitAsync();
+            try
+            {
+                if (_tabelaReacoesGarantida) return;
+                await _db.Database.ExecuteSqlRawAsync(
+                    "CREATE TABLE IF NOT EXISTS `MensagemReacoes` (" +
+                    "`Id` INT NOT NULL AUTO_INCREMENT, " +
+                    "`MensagemId` INT NOT NULL, " +
+                    "`UsuarioId` INT NOT NULL, " +
+                    "`Emoji` VARCHAR(30) NOT NULL, " +
+                    "`DataCriacao` DATETIME NOT NULL, " +
+                    "`Ativo` TINYINT(1) NOT NULL DEFAULT 1, " +
+                    "PRIMARY KEY (`Id`), " +
+                    "UNIQUE INDEX `IX_MensagemReacoes_MensagemId_UsuarioId` (`MensagemId`, `UsuarioId`), " +
+                    "INDEX `IX_MensagemReacoes_UsuarioId` (`UsuarioId`)" +
+                    ") ENGINE=InnoDB");
+                _tabelaReacoesGarantida = true;
+            }
+            finally
+            {
+                TabelaReacoesLock.Release();
+            }
+        }
+
+        private async Task<IActionResult> ProcessarReacaoMensagemAsync(Mensagem mensagem, int usuarioId, string? emojiBruto)
+        {
+            var emoji = emojiBruto?.Trim();
+            if (string.IsNullOrEmpty(emoji) || emoji.Length > 30) return BadRequest();
+            var codigo = CodificarEmoji(emoji);
+            if (codigo.Length > 30) return BadRequest();
+
+            await GarantirTabelaReacoesAsync();
+
+            var reacao = await _db.MensagemReacoes.FirstOrDefaultAsync(r => r.MensagemId == mensagem.Id && r.UsuarioId == usuarioId);
+            if (reacao == null) _db.MensagemReacoes.Add(new MensagemReacao { MensagemId = mensagem.Id, UsuarioId = usuarioId, Emoji = codigo });
+            else if (reacao.Ativo && (reacao.Emoji == codigo || DecodificarEmoji(reacao.Emoji) == emoji)) reacao.Ativo = false;
+            else { reacao.Emoji = codigo; reacao.Ativo = true; }
+            await _db.SaveChangesAsync();
+
+            var rows = await _db.MensagemReacoes.AsNoTracking()
+                .Where(r => r.MensagemId == mensagem.Id && r.Ativo)
+                .Select(r => new ReacaoMensagemRow(r.MensagemId, r.Emoji, r.UsuarioId, r.Usuario.Nome))
+                .ToListAsync();
+            var reacoes = AgruparReacoes(rows);
+
+            List<int> destinatarios;
+            if (mensagem.GrupoId.HasValue)
+            {
+                destinatarios = await _db.GrupoChatParticipantes.AsNoTracking()
+                    .Where(p => p.GrupoId == mensagem.GrupoId.Value && p.Ativo)
+                    .Select(p => p.UsuarioId)
+                    .Distinct()
+                    .ToListAsync();
+            }
+            else
+            {
+                destinatarios = new List<int> { mensagem.RemetenteId };
+                if (mensagem.DestinatarioId.HasValue && mensagem.DestinatarioId.Value != mensagem.RemetenteId)
+                    destinatarios.Add(mensagem.DestinatarioId.Value);
+            }
+
+            foreach (var id in destinatarios)
+                await _hubContext.Clients.Group($"user_{id}").SendAsync("ReacaoMensagem", mensagem.Id, reacoes);
+
+            return Ok(reacoes);
+        }
+
+        private static readonly Dictionary<string, string> EmojiParaCodigo = new(StringComparer.Ordinal)
+        {
+            ["👍"] = ":like:",
+            ["❤️"] = ":heart:",
+            ["❤"] = ":heart:",
+            ["😄"] = ":laugh:",
+            ["🎉"] = ":party:",
+            ["😮"] = ":wow:",
+            ["😢"] = ":sad:",
+        };
+
+        private static readonly Dictionary<string, string> CodigoParaEmoji = new(StringComparer.Ordinal)
+        {
+            [":like:"] = "👍",
+            [":heart:"] = "❤️",
+            [":laugh:"] = "😄",
+            [":party:"] = "🎉",
+            [":wow:"] = "😮",
+            [":sad:"] = "😢",
+        };
+
+        private static string CodificarEmoji(string emoji)
+        {
+            if (EmojiParaCodigo.TryGetValue(emoji, out var codigo)) return codigo;
+            var sb = new System.Text.StringBuilder();
+            for (var i = 0; i < emoji.Length; i++)
+            {
+                if (char.IsSurrogatePair(emoji, i))
+                {
+                    sb.Append($"U+{char.ConvertToUtf32(emoji, i):X};");
+                    i++;
+                }
+                else if (emoji[i] > 127)
+                {
+                    sb.Append($"U+{(int)emoji[i]:X};");
+                }
+                else
+                {
+                    sb.Append(emoji[i]);
+                }
+            }
+            return sb.ToString();
+        }
+
+        private static string DecodificarEmoji(string valor)
+        {
+            if (CodigoParaEmoji.TryGetValue(valor, out var emoji)) return emoji;
+            if (!valor.Contains("U+", StringComparison.Ordinal)) return valor;
+            return System.Text.RegularExpressions.Regex.Replace(
+                valor,
+                @"U\+([0-9A-Fa-f]+);?",
+                m => char.ConvertFromUtf32(int.Parse(m.Groups[1].Value, System.Globalization.NumberStyles.HexNumber)));
+        }
+
+        private sealed record ReacaoMensagemRow(int MensagemId, string Emoji, int UsuarioId, string Nome);
+
+        private static Dictionary<int, List<ReacaoDTO>> AgruparReacoesPorMensagem(IEnumerable<ReacaoMensagemRow> rows) =>
+            rows.GroupBy(r => r.MensagemId).ToDictionary(g => g.Key, g => AgruparReacoes(g));
+
+        private static List<ReacaoDTO> AgruparReacoes(IEnumerable<ReacaoMensagemRow> rows) =>
+            rows.GroupBy(r => DecodificarEmoji(r.Emoji)).Select(e => new ReacaoDTO
+            {
+                Emoji = e.Key,
+                Quantidade = e.Count(),
+                Usuarios = e.Select(u => new ReacaoUsuarioDTO { UsuarioId = u.UsuarioId, UsuarioNome = u.Nome }).ToList()
+            }).ToList();
 
         [HttpGet("conversas/{usuarioId}")]
         public async Task<IActionResult> GetContatos(int usuarioId)
@@ -188,7 +388,7 @@ namespace TesisFlow.Api.Controllers
 
         [HttpPost("grupo/{grupoId}/audio")]
         [RequestSizeLimit(TamanhoMaximoAudio)]
-        public async Task<IActionResult> PostAudioGrupo(int grupoId, [FromForm] IFormFile? audio, [FromForm] int remetenteId, [FromForm] int duracao)
+        public async Task<IActionResult> PostAudioGrupo(int grupoId, [FromForm] IFormFile? audio, [FromForm] int remetenteId, [FromForm] int duracao, [FromForm] int? mensagemRespondidaId)
         {
             if (remetenteId != UsuarioAtual()) return Forbid();
             if (!await _consultar.UsuarioEhParticipanteAsync(grupoId, remetenteId))
@@ -216,10 +416,9 @@ namespace TesisFlow.Api.Controllers
                 await audio.CopyToAsync(stream);
             }
 
-            var mensagem = await _salvar.EnviarAudioGrupoAsync(remetenteId, grupoId, $"/api/Chat/audio?f={nomeArquivo}", duracao);
-            var mensagemDto = await _consultar.ObterDtoAsync(mensagem.Id);
-
             var grupo = await _salvar.ObterGrupoAsync(grupoId);
+            var mensagem = await _salvar.EnviarAudioGrupoAsync(remetenteId, grupoId, $"/api/Chat/audio?f={nomeArquivo}", duracao, mensagemRespondidaId);
+            var mensagemDto = await _consultar.ObterDtoParaGrupoAsync(mensagem.Id, grupo!);
             var ids = grupo?.Participantes.Where(p => p.Ativo).Select(p => p.UsuarioId).ToList() ?? new List<int>();
 
             foreach (var id in ids)
@@ -273,6 +472,7 @@ namespace TesisFlow.Api.Controllers
         [HttpPut("grupo/lidas/{grupoId}/{usuarioId}")]
         public async Task<IActionResult> MarcarGrupoLidas(int grupoId, int usuarioId)
         {
+            if (usuarioId != UsuarioAtual() || !await _consultar.UsuarioEhParticipanteAsync(grupoId, usuarioId)) return Forbid();
             var ids = await _salvar.MarcarGrupoLidasAsync(grupoId, usuarioId);
             if (ids.Count > 0)
             {
@@ -284,6 +484,20 @@ namespace TesisFlow.Api.Controllers
             }
 
             return Ok();
+        }
+
+        [HttpGet("grupo/{grupoId}/ultima-nao-lida")]
+        public async Task<IActionResult> UltimaMensagemGrupoNaoLida(int grupoId)
+        {
+            var usuarioId = UsuarioAtual();
+            if (!await _consultar.UsuarioEhParticipanteAsync(grupoId, usuarioId)) return Forbid();
+            var mensagemId = await _db.Mensagens.AsNoTracking()
+                .Where(m => m.Ativo && m.GrupoId == grupoId && m.RemetenteId != usuarioId
+                    && !_db.MensagemLeituras.Any(l => l.MensagemId == m.Id && l.UsuarioId == usuarioId))
+                .OrderByDescending(m => m.DataCriacao)
+                .Select(m => (int?)m.Id)
+                .FirstOrDefaultAsync();
+            return Ok(new { mensagemId });
         }
 
         [HttpDelete("grupo/{grupoId}/participante/{usuarioId}")]

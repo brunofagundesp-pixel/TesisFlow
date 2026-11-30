@@ -7,8 +7,7 @@ export class AdminGuard {
   constructor(private auth: AuthService, private router: Router) {}
 
   canActivate(): boolean {
-    const cargo = this.auth.usuario()?.cargo?.toLowerCase();
-    if (cargo === 'admin') return true;
+    if (this.auth.usuario()?.isAdmin === true) return true;
     this.router.navigate(['/dashboard']);
     return false;
   }

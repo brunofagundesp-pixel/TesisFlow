@@ -83,6 +83,19 @@ namespace TesisFlow.Core.Servicos.Projetos
                 projetoId: projetoId);
         }
 
+        public async Task<int> AdicionarMembrosAsync(int projetoId, IEnumerable<int> usuarioIds)
+        {
+            var convidados = 0;
+            foreach (var usuarioId in usuarioIds.Distinct())
+            {
+                var usuario = await _usuarioRepositorio.ObterPorIdAsync(usuarioId);
+                if (usuario == null || !usuario.Ativo) continue;
+                await AdicionarMembroAsync(projetoId, usuario.Email);
+                convidados++;
+            }
+            return convidados;
+        }
+
         public async Task AceitarConviteAsync(int projetoId, int usuarioId)
         {
             await _repositorio.AceitarConviteAsync(projetoId, usuarioId);

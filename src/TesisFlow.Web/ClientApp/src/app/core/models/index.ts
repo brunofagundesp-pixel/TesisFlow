@@ -5,6 +5,7 @@ export interface Usuario {
   foto?: string;
   banner?: string;
   cargo?: string;
+  isAdmin: boolean;
   tesisCcSid?: string;
   ativo: boolean;
 }
@@ -14,6 +15,7 @@ export interface UsuarioAdmin {
   nome: string;
   email: string;
   cargo?: string;
+  isAdmin: boolean;
   tesisCcSid?: string;
   ativo: boolean;
 }

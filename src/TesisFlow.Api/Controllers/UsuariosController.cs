@@ -44,6 +44,13 @@ namespace TesisFlow.Api.Controllers
             return Ok(usuarios);
         }
 
+        [HttpGet("ativos")]
+        public async Task<IActionResult> GetAtivos()
+        {
+            var usuarios = await _consultar.ObterTodosAsync();
+            return Ok(usuarios.Where(u => u.Ativo).OrderBy(u => u.Nome));
+        }
+
         [Authorize(Roles = "Admin")]
         [HttpGet("admin")]
         public async Task<IActionResult> GetAdmin()
@@ -71,13 +78,8 @@ namespace TesisFlow.Api.Controllers
         [HttpPut("{id}/cargo")]
         public async Task<IActionResult> DefinirCargo(int id, [FromBody] UsuarioCargoDTO dto)
         {
-            var usuarioAtualId = UsuarioAtual();
-
             var alvo = await _consultar.ObterEntidadePorIdAsync(id);
             if (alvo == null) return NotFound();
-
-            if (id == usuarioAtualId && EhAdmin(alvo.Cargo) && !EhAdmin(dto.Cargo))
-                return BadRequest(new { mensagem = "Você não pode remover o próprio cargo de administrador." });
 
             try
             {
@@ -88,6 +90,22 @@ namespace TesisFlow.Api.Controllers
             {
                 return NotFound();
             }
+        }
+
+        [Authorize(Roles = "Admin")]
+        [HttpPut("{id}/admin")]
+        public async Task<IActionResult> DefinirAdmin(int id, [FromBody] UsuarioAdminFlagDTO dto)
+        {
+            var alvo = await _consultar.ObterEntidadePorIdAsync(id);
+            if (alvo == null) return NotFound();
+            if (id == UsuarioAtual() && !dto.IsAdmin)
+                return BadRequest(new { mensagem = "Você não pode remover o próprio acesso de administrador." });
+            try
+            {
+                await _salvar.DefinirAdminAsync(id, dto.IsAdmin);
+                return Ok(await _consultar.ObterPorIdAsync(id));
+            }
+            catch (KeyNotFoundException) { return NotFound(); }
         }
 
         [Authorize(Roles = "Admin")]
@@ -309,10 +327,6 @@ namespace TesisFlow.Api.Controllers
             return int.TryParse(idStr, out var id) ? id : 0;
         }
 
-        private static bool EhAdmin(string? cargo)
-        {
-            return !string.IsNullOrWhiteSpace(cargo) && cargo.Trim().Equals("admin", StringComparison.OrdinalIgnoreCase);
-        }
     }
 
     public class UsuarioAtualizarDTO
@@ -333,6 +347,11 @@ namespace TesisFlow.Api.Controllers
     public class UsuarioCargoDTO
     {
         public string? Cargo { get; set; }
+    }
+
+    public class UsuarioAdminFlagDTO
+    {
+        public bool IsAdmin { get; set; }
     }
 
     public class TesisCcSidAtualizarDTO

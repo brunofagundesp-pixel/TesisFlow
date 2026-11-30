@@ -19,7 +19,8 @@
 }
 
 .convite-content {
-  min-width: 360px;
+  width: 460px;
+  max-width: 82vw;
   padding-top: 0.5rem;
 }
 
@@ -75,3 +76,22 @@
   padding: 0.75rem 1.5rem;
   border-top: 1px solid var(--tf-border);
 }
+
+.convite-busca { margin-bottom: 0.65rem; }
+.convite-lista-cabecalho { display: flex; align-items: center; justify-content: space-between; color: var(--tf-text-muted); font-size: 0.74rem; padding: 0.35rem 0; }
+.convite-lista-acoes { display: flex; align-items: center; gap: 0.5rem; }
+.convite-lista-acoes button { border: 0; background: none; color: var(--tf-primary); font: inherit; font-weight: 600; cursor: pointer; }
+.convite-lista-acoes .convite-todos-btn { border: 1px solid var(--tf-primary); border-radius: 6px; padding: 0.3rem 0.55rem; }
+.convite-lista-cabecalho button:disabled { opacity: 0.5; cursor: default; }
+.convite-lista { display: flex; flex-direction: column; max-height: 360px; overflow-y: auto; border: 1px solid var(--tf-border); border-radius: 9px; }
+.convite-usuario { display: flex; align-items: center; gap: 0.65rem; width: 100%; border: 0; border-bottom: 1px solid var(--tf-border-light); background: var(--tf-surface); color: var(--tf-text-primary); padding: 0.6rem 0.7rem; text-align: left; cursor: pointer; }
+.convite-usuario:last-child { border-bottom: 0; }
+.convite-usuario:hover, .convite-usuario--selecionado { background: var(--tf-surface-subtle); }
+.convite-checkbox { width: 18px; height: 18px; display: flex; align-items: center; justify-content: center; border: 1px solid var(--tf-border-strong); border-radius: 4px; color: #fff; flex: 0 0 auto; }
+.convite-usuario--selecionado .convite-checkbox { border-color: var(--tf-primary); background: var(--tf-primary); }
+.convite-checkbox mat-icon { font-size: 14px; width: 14px; height: 14px; }
+.convite-avatar { width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; border-radius: 50%; background: var(--tf-primary-light); color: var(--tf-primary); font-weight: 700; flex: 0 0 auto; }
+.convite-usuario-info { min-width: 0; display: flex; flex-direction: column; gap: 0.15rem; }
+.convite-usuario-info strong { font-size: 0.8rem; }
+.convite-usuario-info small { color: var(--tf-text-muted); font-size: 0.7rem; }
+.convite-vazio { margin: 0; padding: 1.2rem; color: var(--tf-text-muted); font-size: 0.8rem; text-align: center; }

@@ -134,6 +134,9 @@ static async Task AplicarMigracoesAsync(WebApplication app)
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContextTesisFlow>();
         var logger = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("DatabaseMigrator");
 
+        await GarantirColunaAsync(db, "Usuarios", "IsAdmin", "TINYINT(1) NOT NULL DEFAULT 0");
+        await db.Database.ExecuteSqlRawAsync("UPDATE `Usuarios` SET `IsAdmin` = 1, `Cargo` = NULL WHERE LOWER(TRIM(COALESCE(`Cargo`, ''))) = 'admin'");
+
         await MigrarGrupoChatAsync(db, logger);
         await MigrarAtendimentosAsync(db, logger);
         await MigrarCrmAsync(db, logger);
@@ -150,6 +153,7 @@ static async Task AplicarMigracoesAsync(WebApplication app)
         await GarantirColunaAsync(db, "Mensagens", "VinculoIcone", "VARCHAR(50) NULL");
         await GarantirColunaAsync(db, "Mensagens", "Imagem", "VARCHAR(500) NULL");
         await GarantirColunaAsync(db, "Mensagens", "ImagemNome", "VARCHAR(255) NULL");
+        await GarantirTabelaMensagemReacoesAsync(db, logger);
         await GarantirColunaAsync(db, "Tarefas", "DataEntrega", "DATETIME NULL");
         await GarantirColunaAsync(db, "Tarefas", "LembreteNivel", "INT NOT NULL DEFAULT 0");
         await GarantirColunaAsync(db, "Notificacoes", "TarefaId", "INT NULL");
@@ -458,5 +462,28 @@ static async Task GarantirIndiceColegioNotasAsync(ApplicationDbContextTesisFlow 
     if (existe == 0)
     {
         await db.Database.ExecuteSqlRawAsync("CREATE INDEX `IX_ColegioNotas_ColegioId` ON `ColegioNotas` (`ColegioId`)");
+    }
+}
+
+static async Task GarantirTabelaMensagemReacoesAsync(ApplicationDbContextTesisFlow db, ILogger logger)
+{
+    try
+    {
+        await db.Database.ExecuteSqlRawAsync(
+            "CREATE TABLE IF NOT EXISTS `MensagemReacoes` (" +
+            "`Id` INT NOT NULL AUTO_INCREMENT, " +
+            "`MensagemId` INT NOT NULL, " +
+            "`UsuarioId` INT NOT NULL, " +
+            "`Emoji` VARCHAR(30) NOT NULL, " +
+            "`DataCriacao` DATETIME NOT NULL, " +
+            "`Ativo` TINYINT(1) NOT NULL DEFAULT 1, " +
+            "PRIMARY KEY (`Id`), " +
+            "UNIQUE INDEX `IX_MensagemReacoes_MensagemId_UsuarioId` (`MensagemId`, `UsuarioId`), " +
+            "INDEX `IX_MensagemReacoes_UsuarioId` (`UsuarioId`)" +
+            ") ENGINE=InnoDB");
+    }
+    catch (Exception ex)
+    {
+        logger.LogError(ex, "Erro ao garantir tabela MensagemReacoes");
     }
 }

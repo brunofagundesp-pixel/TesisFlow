@@ -174,13 +174,7 @@
                         <div class="comentario-texto" (click)="onComentarioClick($event, c)" [innerHTML]="comentarioHtml(c)"></div>
                       }
                       <div class="comentario-actions">
-                        <div class="emoji-picker">
-                          @for (emoji of emojis; track emoji) {
-                            <button class="emoji-btn" [class.emoji-btn--active]="minhaReacao[c.id] === emoji" (click)="reagirComentario(c, emoji)" title="{{ emoji }}">
-                              <span class="emoji-char">{{ emoji }}</span>
-                            </button>
-                          }
-                        </div>
+                        <app-reacao-picker [emojis]="emojis" [active]="minhaReacao[c.id]" (selecionar)="reagirComentario(c, $event)"></app-reacao-picker>
                         @if (getReacoes(c).length > 0) {
                           <div class="reacoes-display">
                             @for (r of getReacoes(c); track r.emoji) {
@@ -216,13 +210,7 @@
                           </div>
                           <div class="comentario-texto" (click)="onComentarioClick($event, resp)" [innerHTML]="comentarioHtml(resp)"></div>
                           <div class="comentario-actions">
-                            <div class="emoji-picker">
-                              @for (emoji of emojis; track emoji) {
-                                <button class="emoji-btn" [class.emoji-btn--active]="minhaReacao[resp.id] === emoji" (click)="reagirComentario(resp, emoji)" title="{{ emoji }}">
-                                  <span class="emoji-char">{{ emoji }}</span>
-                                </button>
-                              }
-                            </div>
+                            <app-reacao-picker [emojis]="emojis" [active]="minhaReacao[resp.id]" (selecionar)="reagirComentario(resp, $event)"></app-reacao-picker>
                             @if (getReacoes(resp).length > 0) {
                               <div class="reacoes-display">
                                 @for (r of getReacoes(resp); track r.emoji) {

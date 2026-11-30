@@ -388,11 +388,16 @@
             }
           </div>
 
-          @if (auth.usuario()?.cargo?.toLowerCase() === 'admin') {
-            <a mat-list-item routerLink="/admin" routerLinkActive="active" class="sidebar-link"
+          @if (auth.usuario()?.isAdmin) {
+            <a mat-list-item routerLink="/admin" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }" class="sidebar-link"
                [matTooltip]="!sidebarOpen() ? 'Administração' : null" matTooltipPosition="right">
               <mat-icon>admin_panel_settings</mat-icon>
               <span class="sidebar-text">Administração</span>
+            </a>
+            <a mat-list-item routerLink="/admin/dashboard" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }" class="sidebar-link"
+               [matTooltip]="!sidebarOpen() ? 'Dashboard administrativo' : null" matTooltipPosition="right">
+              <mat-icon>analytics</mat-icon>
+              <span class="sidebar-text">Dashboard admin</span>
             </a>
           }
 

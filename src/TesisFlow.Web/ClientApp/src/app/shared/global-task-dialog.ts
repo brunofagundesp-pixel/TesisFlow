@@ -57,7 +57,7 @@ export class GlobalTaskDialogComponent {
     private projetoService: ProjetoService,
     private quadroService: QuadroConfiguracaoService,
     public auth: AuthService,
-    @Inject(MAT_DIALOG_DATA) public data: { criadorId: number; projetoId?: number; status?: StatusTarefa; projeto?: Projeto; colunas?: QuadroConfiguracao[] },
+    @Inject(MAT_DIALOG_DATA) public data: { criadorId: number; projetoId?: number; status?: StatusTarefa; projeto?: Projeto; colunas?: QuadroConfiguracao[]; colegio?: ColegioRef | null },
   ) {
     this.form = this.fb.group({
       projetoId: [this.data.projetoId ?? null, Validators.required],
@@ -66,7 +66,7 @@ export class GlobalTaskDialogComponent {
       prioridade: [PrioridadeTarefa.Media, Validators.required],
       tipo: [1, Validators.required],
       responsavelIds: [[this.data.criadorId]],
-      colegio: [null],
+      colegio: [this.data.colegio ?? null],
       contatoNome: [''],
       dataEntrega: [this.dataEntregaPadrao()],
     });

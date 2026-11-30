@@ -460,7 +460,7 @@ export class KanbanComponent implements OnInit, OnDestroy {
   }
 
   private ordenarTarefas(tarefas: Tarefa[]): Tarefa[] {
-    if (!this.tipoOrdenacao) return tarefas;
+    if (!this.tipoOrdenacao) return [...tarefas].sort((a, b) => Number(a.status === StatusTarefa.Feito) - Number(b.status === StatusTarefa.Feito));
 
     const dir = this.direcaoOrdenacao === 'asc' ? 1 : -1;
     const coluna = this.tipoOrdenacao;
@@ -475,6 +475,8 @@ export class KanbanComponent implements OnInit, OnDestroy {
     const dataCriacao = (t: Tarefa) => t.dataCriacao ? new Date(t.dataCriacao).getTime() : 0;
 
     return [...tarefas].sort((a, b) => {
+      const concluidas = Number(a.status === StatusTarefa.Feito) - Number(b.status === StatusTarefa.Feito);
+      if (concluidas !== 0) return concluidas;
       switch (coluna) {
         case 'titulo':
           return compararTexto(a.titulo, b.titulo) * dir;
@@ -1114,17 +1116,20 @@ export class KanbanComponent implements OnInit, OnDestroy {
   abrirConvidar() {
     if (!this.projeto) return;
     const dialogRef = this.dialog.open(ProjetoMembroDialogComponent, {
-      width: '420px',
-      data: { projetoId: this.projeto.id, projetoNome: this.projeto.nome },
+      width: '520px',
+      data: { projetoId: this.projeto.id, projetoNome: this.projeto.nome, membros: [...(this.projeto.membros ?? []), ...(this.projeto.convites ?? [])] },
     });
 
-    dialogRef.afterClosed().subscribe(email => {
-      if (email) {
-        this.projetoService.convidarMembro(this.projeto!.id, email).subscribe({
-          next: () => this.carregarTarefas(this.projeto!.id),
-          error: err => console.error('Erro ao convidar:', err),
-        });
-      }
+    dialogRef.afterClosed().subscribe(resultado => {
+      const ids = resultado?.usuarioIds as number[] | undefined;
+      if (!ids?.length) return;
+      this.projetoService.convidarMembros(this.projeto!.id, ids).subscribe({
+        next: r => {
+          this.snackbar.open(`${r.convidados} convite(s) enviado(s).`, 'OK', { duration: 3000 });
+          this.projetoService.obter(this.projeto!.id).subscribe(p => this.projeto = p);
+        },
+        error: err => console.error('Erro ao convidar:', err),
+      });
     });
   }
 

@@ -11,6 +11,10 @@ export class UsuarioService {
     return this.api.get<UsuarioAdmin[]>('Usuarios/admin');
   }
 
+  listarAtivos(): Observable<Usuario[]> {
+    return this.api.get<Usuario[]>('Usuarios/ativos');
+  }
+
   criar(dto: UsuarioCriar): Observable<Usuario> {
     return this.api.post<Usuario>('Usuarios', dto);
   }
@@ -25,6 +29,10 @@ export class UsuarioService {
 
   definirCargo(usuarioId: number, cargo: string | null): Observable<Usuario> {
     return this.api.put<Usuario>(`Usuarios/${usuarioId}/cargo`, { cargo });
+  }
+
+  definirAdmin(usuarioId: number, isAdmin: boolean): Observable<Usuario> {
+    return this.api.put<Usuario>(`Usuarios/${usuarioId}/admin`, { isAdmin });
   }
 
   atualizarFoto(usuarioId: number, arquivo: File): Observable<Usuario> {

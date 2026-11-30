@@ -1,18 +1,26 @@
 import { Component, OnInit, ChangeDetectorRef, HostListener, ElementRef, ViewChild } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
+import { MatTooltipModule } from '@angular/material/tooltip';
+import { DatePipe } from '@angular/common';
+import { comToken, tokenizarHtml } from '../../core/auth-url';
+import { ChatLightboxDialogComponent } from '../../shared/chat-lightbox-dialog';
 import { TarefaService } from '../tarefas/tarefa.service';
 import { AuthService } from '../../core/services/auth.service';
 import { AuthUrlPipe } from '../../core/auth-url';
 import { UsuarioService } from '../../core/services/usuario.service';
 import { MeuDiaService } from '../../core/services/meu-dia.service';
+import { MencaoService } from '../../core/services/mencao.service';
+import { MencaoDropdownComponent, MembroMencao } from '../../shared/mencao-dropdown';
 import { TarefaDetalheModalComponent } from '../projetos/tarefa-detalhe-modal';
 import { BannerCropDialogComponent } from './banner-crop-dialog';
 import { Tarefa, StatusTarefa, TarefaSave } from '../../core/models';
+import { ComentarioService, ComentarioRecente } from '../tarefas/comentario.service';
 
 interface GrupoProjeto {
   projetoId: number;
@@ -32,13 +40,20 @@ const STATUS_LABEL: Record<number, string> = {
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [RouterLink, MatIconModule, MatButtonModule, MatProgressSpinnerModule, MatSnackBarModule, AuthUrlPipe],
+  imports: [RouterLink, MatIconModule, MatButtonModule, MatProgressSpinnerModule, MatSnackBarModule, MatTooltipModule, DatePipe, AuthUrlPipe, FormsModule, MencaoDropdownComponent],
   templateUrl: './dashboard.html',
   styleUrl: './dashboard.scss',
 })
 export class DashboardComponent implements OnInit {
   tarefasAgrupadas: GrupoProjeto[] = [];
   carregando = true;
+  comentariosRecentes: ComentarioRecente[] = [];
+  respondendoComentarioId: number | null = null;
+  respostaTexto = '';
+  mencaoTermoResposta = '';
+  mostrarMencoesResposta = false;
+  mencaoStartResposta = -1;
+  enviandoResposta = false;
   private todasTarefas: Tarefa[] = [];
   statusMenu: Tarefa | null = null;
   statusMenuPos = { top: 0, left: 0 };
@@ -69,6 +84,8 @@ export class DashboardComponent implements OnInit {
     private cdr: ChangeDetectorRef,
     private dialog: MatDialog,
     private snackbar: MatSnackBar,
+    private comentarioService: ComentarioService,
+    private mencaoService: MencaoService,
   ) {}
 
   get meuDiaTarefas(): Tarefa[] {
@@ -92,6 +109,7 @@ export class DashboardComponent implements OnInit {
 
   ngOnInit() {
     this.meuDiaService.inicializar();
+    this.carregarComentariosRecentes();
     this.carregar();
   }
 
@@ -249,6 +267,88 @@ export class DashboardComponent implements OnInit {
         error: err => console.error('Erro ao salvar:', err),
       });
     });
+  }
+
+  abrirComentario(recente: ComentarioRecente): void {
+    const tarefa = this.todasTarefas.find(t => t.id === recente.tarefaId);
+    if (tarefa) {
+      this.abrirTarefa(tarefa);
+      return;
+    }
+    this.tarefaService.obter(recente.tarefaId).subscribe({ next: t => this.abrirTarefa(t) });
+  }
+
+  htmlComentario(texto: string): string {
+    return tokenizarHtml(texto || '');
+  }
+
+  abrirImagemComentario(event: MouseEvent): void {
+    const imagem = (event.target as HTMLElement).closest('img');
+    if (!imagem) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const src = imagem.getAttribute('src');
+    if (!src) return;
+    this.dialog.open(ChatLightboxDialogComponent, {
+      width: '100vw', height: '100vh', maxWidth: '100vw', maxHeight: '100vh',
+      panelClass: 'chat-lightbox-panel',
+      data: { src: comToken(src), nome: imagem.alt || 'Imagem do comentário' },
+    });
+  }
+
+  iniciarResposta(comentario: ComentarioRecente, event: Event): void {
+    event.stopPropagation();
+    this.respondendoComentarioId = this.respondendoComentarioId === comentario.id ? null : comentario.id;
+    this.respostaTexto = '';
+    this.mostrarMencoesResposta = false;
+  }
+
+  onRespostaInput(event: Event): void {
+    const input = event.target as HTMLTextAreaElement;
+    const antesDoCursor = input.value.slice(0, input.selectionStart ?? input.value.length);
+    const at = antesDoCursor.lastIndexOf('@');
+    if (at < 0 || /\s/.test(antesDoCursor.slice(at + 1))) {
+      this.mostrarMencoesResposta = false;
+      return;
+    }
+    this.mencaoStartResposta = at;
+    this.mencaoTermoResposta = antesDoCursor.slice(at + 1);
+    this.mostrarMencoesResposta = true;
+  }
+
+  selecionarMencaoResposta(membro: MembroMencao): void {
+    const input = document.querySelector('.comentario-resposta-rapida textarea') as HTMLTextAreaElement | null;
+    if (!input) return;
+    const cursor = input.selectionStart ?? this.respostaTexto.length;
+    this.respostaTexto = `${this.respostaTexto.slice(0, this.mencaoStartResposta)}@${membro.usuarioNome} ${this.respostaTexto.slice(cursor)}`;
+    this.mostrarMencoesResposta = false;
+    setTimeout(() => input.focus());
+  }
+
+  enviarRespostaRapida(comentario: ComentarioRecente, event: Event): void {
+    event.stopPropagation();
+    const texto = this.respostaTexto.trim();
+    const usuarioId = this.auth.usuario()?.id;
+    if (!texto || !usuarioId || this.enviandoResposta) return;
+    const html = texto.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br>');
+    this.enviandoResposta = true;
+    this.comentarioService.criar({ texto: html, tarefaId: comentario.tarefaId, usuarioId, comentarioPaiId: comentario.id }).subscribe({
+      next: () => {
+        this.mencaoService.processarMencoes(html, comentario.membros, comentario.tarefaChave || '', comentario.tarefaTitulo, usuarioId, comentario.projetoNome, comentario.tarefaId, comentario.projetoId);
+        this.enviandoResposta = false;
+        this.respondendoComentarioId = null;
+        this.respostaTexto = '';
+        this.carregarComentariosRecentes();
+      },
+      error: () => {
+        this.enviandoResposta = false;
+        this.snackbar.open('Não foi possível enviar a resposta.', 'OK', { duration: 3000 });
+      },
+    });
+  }
+
+  private carregarComentariosRecentes(): void {
+    this.comentarioService.listarRecentes().subscribe({ next: c => this.comentariosRecentes = c, error: () => this.comentariosRecentes = [] });
   }
 
   private carregar() {

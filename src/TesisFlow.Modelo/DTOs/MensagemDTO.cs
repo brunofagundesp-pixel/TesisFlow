@@ -123,6 +123,12 @@ namespace TesisFlow.Modelo.DTOs
         public VinculoSalvarDTO? Vinculo { get; set; }
     }
 
+    public class ReacaoMensagemDTO
+    {
+        public required string Emoji { get; set; }
+        public int UsuarioId { get; set; }
+    }
+
     public class GrupoAdicionarParticipanteDTO
     {
         public int SolicitanteId { get; set; }

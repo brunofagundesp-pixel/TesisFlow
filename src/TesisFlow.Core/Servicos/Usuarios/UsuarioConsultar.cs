@@ -42,6 +42,7 @@ namespace TesisFlow.Core.Servicos.Usuarios
                     Nome = u.Nome,
                     Email = u.Email,
                     Cargo = u.Cargo,
+                    IsAdmin = u.IsAdmin,
                     TesisCcSid = u.TesisCcSid,
                     Ativo = u.Ativo
                 });
@@ -71,6 +72,7 @@ namespace TesisFlow.Core.Servicos.Usuarios
             Foto = u.Foto,
             Banner = u.Banner,
             Cargo = u.Cargo,
+            IsAdmin = u.IsAdmin,
             Ativo = u.Ativo
         };
     }

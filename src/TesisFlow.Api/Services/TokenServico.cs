@@ -35,8 +35,8 @@ namespace TesisFlow.Api.Services
                 new Claim("name", usuario.Nome),
                 new Claim(ClaimTypes.Name, usuario.Nome),
                 new Claim(JwtRegisteredClaimNames.Email, usuario.Email),
-                new Claim("role", usuario.Cargo ?? string.Empty),
-                new Claim(ClaimTypes.Role, usuario.Cargo ?? string.Empty),
+                new Claim("role", usuario.IsAdmin ? "Admin" : "Usuario"),
+                new Claim(ClaimTypes.Role, usuario.IsAdmin ? "Admin" : "Usuario"),
             };
 
             var token = new JwtSecurityToken(

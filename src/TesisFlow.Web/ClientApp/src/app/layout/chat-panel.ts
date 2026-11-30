@@ -8,20 +8,24 @@ import { Router } from '@angular/router';
 import { MatDialog } from '@angular/material/dialog';
 import { AuthService } from '../core/services/auth.service';
 import { AuthUrlPipe, comToken } from '../core/auth-url';
-import { ChatService, ContatoChat, GrupoChatContato, GrupoParticipante, MensagemChat, MensagemVinculo, MensagemBuscaChat } from '../core/services/chat.service';
+import { ChatService, ContatoChat, GrupoChatContato, GrupoParticipante, MensagemChat, MensagemVinculo, MensagemBuscaChat, ReacaoChat } from '../core/services/chat.service';
 import { CallService } from '../core/services/call.service';
 import { ChatAnexarTarefaDialogComponent } from '../shared/chat-anexar-tarefa-dialog';
 import { ChatLightboxDialogComponent } from '../shared/chat-lightbox-dialog';
 import { ConfirmarSimplesDialogComponent } from '../shared/confirmar-simples-dialog';
+import { MencaoDropdownComponent, MembroMencao } from '../shared/mencao-dropdown';
+import { ReacaoPickerComponent } from '../shared/reacao-picker';
+import { NotificacaoService } from '../core/services/notificacao.service';
 
 @Component({
   selector: 'app-chat-panel',
   standalone: true,
-  imports: [FormsModule, MatIconModule, MatTooltipModule, DatePipe, TextFieldModule, AuthUrlPipe],
+  imports: [FormsModule, MatIconModule, MatTooltipModule, DatePipe, TextFieldModule, AuthUrlPipe, MencaoDropdownComponent, ReacaoPickerComponent],
   templateUrl: './chat-panel.html',
   styleUrl: './chat-panel.scss',
 })
 export class ChatPanelComponent implements OnInit, OnDestroy {
+  readonly emojisReacao = ['👍', '❤️', '😄', '🎉', '😮', '😢'];
   @Output() fechar = new EventEmitter<void>();
   @ViewChild('mensagensContainer') mensagensContainer?: ElementRef<HTMLElement>;
 
@@ -34,6 +38,9 @@ export class ChatPanelComponent implements OnInit, OnDestroy {
   mostrarNovoGrupo = false;
   nomeNovoGrupo = '';
   novaMensagemGrupo = '';
+  mostrarMencaoChat = false;
+  termoMencaoChat = '';
+  inicioMencaoChat = -1;
   termoBuscaNovoGrupo = '';
   participantesNovoGrupo = new Map<number, { nome: string; foto?: string }>();
 
@@ -65,6 +72,7 @@ export class ChatPanelComponent implements OnInit, OnDestroy {
     public auth: AuthService,
     private dialog: MatDialog,
     private router: Router,
+    private notificacaoService: NotificacaoService,
   ) {
     effect(() => {
       const a = this.chatService.conversaAtiva();
@@ -153,6 +161,27 @@ export class ChatPanelComponent implements OnInit, OnDestroy {
     return 'Enviada';
   }
 
+  reacoesMensagem(id: number): ReacaoChat[] {
+    return this.chatService.reacoesGrupo()[id] || [];
+  }
+
+  minhaReacaoMensagem(id: number): string {
+    const r = this.reacoesMensagem(id).find(x => x.usuarios.some(u => u.usuarioId === this.meuId));
+    return r?.emoji || '';
+  }
+
+  reagirMensagem(m: MensagemChat, emoji: string): void {
+    if (m.id > 0) this.chatService.reagirMensagem(m.id, emoji);
+  }
+
+  usuarioReagiu(id: number, emoji: string): boolean {
+    return this.reacoesMensagem(id).some(r => r.emoji === emoji && r.usuarios.some(u => u.usuarioId === this.meuId));
+  }
+
+  nomesReacao(reacao: ReacaoChat): string {
+    return reacao.usuarios.map(u => u.usuarioNome).join(', ');
+  }
+
   statusGrupo(mensagem: MensagemChat): string {
     if (mensagem.totalParticipantes != null && mensagem.lidaPor != null) {
       return `Lida por ${mensagem.lidaPor} de ${mensagem.totalParticipantes}`;
@@ -223,6 +252,17 @@ export class ChatPanelComponent implements OnInit, OnDestroy {
     this.chatService.abrirGrupo(id);
   }
 
+  irParaUltimaNaoLidaGrupo(id: number, event: Event): void {
+    event.stopPropagation();
+    this.chatService.obterUltimaNaoLidaGrupo(id).subscribe({
+      next: ({ mensagemId }) => {
+        this.abrirGrupo(id);
+        if (mensagemId) setTimeout(() => this.rolarParaMensagem(mensagemId), 350);
+      },
+      error: () => this.abrirGrupo(id),
+    });
+  }
+
   abrirDetalhesGrupo(): void {
     this.fecharBusca();
     this.mostrarDetalhesGrupo = true;
@@ -266,12 +306,14 @@ export class ChatPanelComponent implements OnInit, OnDestroy {
     const a = this.chatService.conversaAtiva();
     if (!texto || !a) return;
     if (a.tipo === 'grupo') {
-      this.chatService.enviarMensagemGrupo(a.id, texto);
+      this.notificarMencoesGrupo(texto);
+      this.chatService.enviarMensagemGrupo(a.id, texto, this.respondendoA?.id);
     } else {
       this.chatService.enviarMensagem(a.id, texto, this.respondendoA?.id);
     }
     this.novaMensagem = '';
     this.cancelarResposta();
+    this.mostrarMencaoChat = false;
   }
 
   responder(m: MensagemChat): void {
@@ -513,7 +555,7 @@ export class ChatPanelComponent implements OnInit, OnDestroy {
     const blob = new Blob(this.audioChunks, { type: 'audio/webm' });
     this.audioChunks = [];
     if (a.tipo === 'grupo') {
-      this.chatService.enviarAudioGrupo(a.id, blob, duracao);
+      this.chatService.enviarAudioGrupo(a.id, blob, duracao, this.respondendoA?.id);
     } else {
       this.chatService.enviarAudio(a.id, blob, duracao, this.respondendoA?.id);
     }
@@ -633,15 +675,63 @@ export class ChatPanelComponent implements OnInit, OnDestroy {
   }
 
   onKeydown(event: KeyboardEvent): void {
+    if (event.key === 'Enter' && !event.shiftKey && this.mostrarMencaoChat) {
+      const membro = this.sugestoesMencaoChat[0];
+      if (membro) { event.preventDefault(); this.selecionarMencaoChat(membro); return; }
+    }
     if (event.key === 'Enter' && !event.shiftKey) {
       event.preventDefault();
       this.enviar();
     }
   }
 
-  onInput(): void {
+  onInput(event?: Event): void {
     const a = this.chatService.conversaAtiva();
     if (a && a.tipo === 'direta') this.chatService.onInputDigitando(a.id);
+    if (a?.tipo !== 'grupo' || !event) { this.mostrarMencaoChat = false; return; }
+    const input = event.target as HTMLTextAreaElement;
+    const antes = input.value.slice(0, input.selectionStart ?? input.value.length);
+    const at = antes.lastIndexOf('@');
+    if (at < 0 || /\s/.test(antes.slice(at + 1))) { this.mostrarMencaoChat = false; return; }
+    this.inicioMencaoChat = at;
+    this.termoMencaoChat = antes.slice(at + 1);
+    this.mostrarMencaoChat = true;
+  }
+
+  get membrosMencaoChat(): MembroMencao[] {
+    return (this.grupoAtivo?.participantes ?? []).map(p => ({ usuarioId: p.usuarioId, usuarioNome: p.nome, usuarioFoto: p.foto }));
+  }
+
+  get sugestoesMencaoChat(): MembroMencao[] {
+    const termo = this.termoMencaoChat.toLocaleLowerCase();
+    return this.membrosMencaoChat.filter(m => m.usuarioId !== this.meuId && m.usuarioNome.toLocaleLowerCase().includes(termo)).slice(0, 6);
+  }
+
+  selecionarMencaoChat(membro: MembroMencao): void {
+    const input = document.querySelector('.chat-input-area textarea') as HTMLTextAreaElement | null;
+    if (!input) return;
+    const cursor = input.selectionStart ?? this.novaMensagem.length;
+    this.novaMensagem = `${this.novaMensagem.slice(0, this.inicioMencaoChat)}@${membro.usuarioNome} ${this.novaMensagem.slice(cursor)}`;
+    this.mostrarMencaoChat = false;
+    setTimeout(() => input.focus());
+  }
+
+  private notificarMencoesGrupo(texto: string): void {
+    const grupo = this.grupoAtivo;
+    if (!grupo) return;
+    const lower = texto.toLocaleLowerCase();
+    const citados = new Set<number>();
+    for (const membro of grupo.participantes) {
+      if (membro.usuarioId === this.meuId || !membro.nome) continue;
+      if (lower.includes(`@${membro.nome.toLocaleLowerCase()}`)) citados.add(membro.usuarioId);
+    }
+    for (const usuarioId of citados) {
+      this.notificacaoService.criar({
+        titulo: `@${this.auth.usuario()?.nome ?? 'Alguém'} mencionou você no grupo ${grupo.nome}`,
+        descricao: texto.length > 100 ? `${texto.slice(0, 100)}...` : texto,
+        data: new Date(), lida: false, tipo: 'mencao', targetUserId: usuarioId,
+      });
+    }
   }
 
   private buscaTimer: any;

@@ -4,6 +4,7 @@ import * as signalR from '@microsoft/signalr';
 import { AuthService } from './auth.service';
 import { obterToken } from '../token-storage';
 import { normalizarTexto } from '../utils/texto.util';
+import { Observable } from 'rxjs';
 
 export interface ContatoChat {
   usuarioId: number;
@@ -75,6 +76,8 @@ export interface MensagemChat {
   imagem?: string;
   imagemNome?: string;
 }
+
+export interface ReacaoChat { emoji: string; quantidade: number; usuarios: { usuarioId: number; usuarioNome: string }[]; }
 
 export interface MensagemBuscaChat {
   id: number;
@@ -417,6 +420,10 @@ export class ChatService {
       }
     });
 
+    this.hubConnection.on('ReacaoMensagem', (mensagemId: number, reacoes: ReacaoChat[]) => {
+      this.reacoesGrupo.update(map => ({ ...map, [mensagemId]: reacoes }));
+    });
+
     this.hubConnection.on('UsuarioDigitando', (uid: number, digitando: boolean) => {
       this.digitandoMap.update(map => ({ ...map, [uid]: digitando }));
     });
@@ -499,6 +506,7 @@ export class ChatService {
       const normalizadas: MensagemChat[] = msgs.map(m => ({ ...m, data: dataDe(m) }));
       this._mensagensMap.update(map => ({ ...map, [usuarioId]: normalizadas }));
     });
+    this.carregarReacoesConversa(usuarioId);
   }
 
   carregarMensagensGrupo(grupoId: number): void {
@@ -509,6 +517,56 @@ export class ChatService {
       const normalizadas: MensagemChat[] = msgs.map(m => ({ ...m, data: dataDe(m) }));
       this._mensagensGrupoMap.update(map => ({ ...map, [grupoId]: normalizadas }));
     });
+    this.carregarReacoesGrupo(grupoId);
+  }
+
+  obterUltimaNaoLidaGrupo(grupoId: number): Observable<{ mensagemId: number | null }> {
+    return this.http.get<{ mensagemId: number | null }>(`/api/Chat/grupo/${grupoId}/ultima-nao-lida`);
+  }
+
+  carregarReacoesConversa(usuarioId: number): void {
+    const meuId = this.auth.usuario()?.id;
+    if (!meuId) return;
+    this.http.get<Record<number, ReacaoChat[]>>(`/api/Chat/conversas/${meuId}/${usuarioId}/reacoes`).subscribe(map => {
+      const ids = (this._mensagensMap()[usuarioId] || []).map(m => m.id);
+      this.mesclarReacoesConversa(ids, map);
+    });
+  }
+
+  carregarReacoesGrupo(grupoId: number): void {
+    const usuarioId = this.auth.usuario()?.id;
+    if (!usuarioId) return;
+    this.http.get<Record<number, ReacaoChat[]>>(`/api/Chat/grupo/${grupoId}/reacoes?usuarioId=${usuarioId}`).subscribe(map => {
+      const ids = (this._mensagensGrupoMap()[grupoId] || []).map(m => m.id);
+      this.mesclarReacoesConversa(ids, map);
+    });
+  }
+
+  private mesclarReacoesConversa(idsConversa: number[], novos: Record<number, ReacaoChat[]>): void {
+    this.reacoesGrupo.update(atual => {
+      const proximo = { ...atual };
+      for (const id of idsConversa) {
+        if (!novos[id]) delete proximo[id];
+      }
+      for (const [k, v] of Object.entries(novos)) {
+        proximo[Number(k)] = v;
+      }
+      return proximo;
+    });
+  }
+
+  readonly reacoesGrupo = signal<Record<number, ReacaoChat[]>>({});
+
+  reagirMensagem(mensagemId: number, emoji: string): void {
+    const usuarioId = this.auth.usuario()?.id;
+    if (!usuarioId || mensagemId <= 0) return;
+    this.http.post<ReacaoChat[]>(`/api/Chat/mensagem/${mensagemId}/reacao`, { usuarioId, emoji }).subscribe(rs => this.reacoesGrupo.update(map => ({ ...map, [mensagemId]: rs })));
+  }
+
+  reagirGrupo(grupoId: number, mensagemId: number, emoji: string): void {
+    const usuarioId = this.auth.usuario()?.id;
+    if (!usuarioId) return;
+    this.http.post<ReacaoChat[]>(`/api/Chat/grupo/${grupoId}/mensagem/${mensagemId}/reacao`, { usuarioId, emoji }).subscribe(rs => this.reacoesGrupo.update(map => ({ ...map, [mensagemId]: rs })));
   }
 
   carregarMensagensAntigas(usuarioId: number): Promise<boolean> {
@@ -573,6 +631,7 @@ export class ChatService {
     this.recalcularNaoLidas();
 
     this.marcarLidas(usuarioId);
+    this.carregarReacoesConversa(usuarioId);
 
     if (!this._mensagensMap()[usuarioId] || this._mensagensMap()[usuarioId].length === 0) {
       this.carregarMensagens(usuarioId);
@@ -591,6 +650,7 @@ export class ChatService {
     this.recalcularNaoLidas();
 
     this.marcarGrupoLidas(grupoId);
+    this.carregarReacoesGrupo(grupoId);
 
     if (!this._mensagensGrupoMap()[grupoId] || this._mensagensGrupoMap()[grupoId].length === 0) {
       this.carregarMensagensGrupo(grupoId);
@@ -672,7 +732,7 @@ export class ChatService {
     });
   }
 
-  enviarMensagemGrupo(grupoId: number, texto: string): void {
+  enviarMensagemGrupo(grupoId: number, texto: string, mensagemRespondidaId?: number): void {
     const meuId = this.auth.usuario()?.id;
     if (!meuId) return;
 
@@ -684,12 +744,12 @@ export class ChatService {
       texto,
       lida: false,
       entregue: false,
-      data: new Date(),
+      data: new Date(), mensagemRespondidaId,
     } as MensagemChat);
     this.grupos.update(lista => lista.map(g =>
       g.grupoId === grupoId ? { ...g, ultimaMensagem: texto, ultimaData: new Date() } : g));
 
-    const dto = { remetenteId: meuId, texto };
+    const dto = { remetenteId: meuId, texto, mensagemRespondidaId };
     this.http.post<any>(`/api/Chat/grupo/${grupoId}/mensagem`, dto).subscribe({
       next: msg => {
         msg.data = dataDe(msg);
@@ -774,7 +834,7 @@ export class ChatService {
     });
   }
 
-  enviarAudioGrupo(grupoId: number, blob: Blob, duracao: number): void {
+  enviarAudioGrupo(grupoId: number, blob: Blob, duracao: number, mensagemRespondidaId?: number): void {
     const meuId = this.auth.usuario()?.id;
     if (!meuId) return;
 
@@ -782,6 +842,7 @@ export class ChatService {
     form.append('audio', blob, 'audio.webm');
     form.append('remetenteId', String(meuId));
     form.append('duracao', String(duracao));
+    if (mensagemRespondidaId) form.append('mensagemRespondidaId', String(mensagemRespondidaId));
 
     this.http.post<any>(`/api/Chat/grupo/${grupoId}/audio`, form).subscribe(msg => {
       msg.data = dataDe(msg);

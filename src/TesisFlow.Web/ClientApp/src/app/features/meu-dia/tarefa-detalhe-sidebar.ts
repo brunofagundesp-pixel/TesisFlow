@@ -28,6 +28,7 @@ import { CategoriaService } from '../categorias/categoria.service';
 import { toDateTimeLocal, toUtcIso } from '../../core/utils/date.util';
 import { baixarEventoIcs } from '../../core/utils/calendar.util';
 import { membrosEfetivos } from '../../core/utils/projeto.util';
+import { ReacaoPickerComponent } from '../../shared/reacao-picker';
 
 interface EventoHistorico {
   icon: string;
@@ -48,6 +49,7 @@ interface EventoHistorico {
     MencaoDropdownComponent,
     ColegioSelectComponent,
     AuthUrlPipe,
+    ReacaoPickerComponent,
   ],
   templateUrl: './tarefa-detalhe-sidebar.html',
   styleUrl: './tarefa-detalhe-sidebar.scss',

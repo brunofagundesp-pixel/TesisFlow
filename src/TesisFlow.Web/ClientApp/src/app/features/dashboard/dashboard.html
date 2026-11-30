@@ -104,6 +104,7 @@
     </div>
 
     <aside class="dashboard-sidebar">
+      <section class="dashboard-panel foco-panel">
       <div class="meu-dia-header">
         <mat-icon class="meu-dia-header-icon">wb_sunny</mat-icon>
         <h2>Seu foco hoje</h2>
@@ -132,6 +133,41 @@
           <span>Clique no sol em uma tarefa para focar nela hoje</span>
         </div>
       }
+
+      </section>
+      <section class="dashboard-panel comentarios-recentes">
+        <div class="meu-dia-header comentarios-recentes-header">
+          <mat-icon class="comentarios-recentes-icon">forum</mat-icon>
+          <h2>Comentários recentes</h2>
+          <span class="meu-dia-count">{{ comentariosRecentes.length }}</span>
+        </div>
+        @if (comentariosRecentes.length) {
+          <div class="comentarios-recentes-lista">
+            @for (c of comentariosRecentes; track c.id) {
+              <article class="comentario-recente">
+                <span class="comentario-recente-topo"><strong>{{ c.usuarioNome }}</strong><time>{{ c.dataCriacao | date:'dd/MM HH:mm' }}</time></span>
+                <span class="comentario-recente-texto" (click)="abrirImagemComentario($event)" [innerHTML]="htmlComentario(c.texto)"></span>
+                <div class="comentario-recente-rodape">
+                  <button class="comentario-tarefa-link" type="button" (click)="abrirComentario(c)">{{ c.tarefaChave }}</button>
+                  <button class="comentario-responder-btn" type="button" (click)="iniciarResposta(c, $event)"><mat-icon>reply</mat-icon> Responder</button>
+                </div>
+                @if (respondendoComentarioId === c.id) {
+                  <div class="comentario-resposta-rapida" (click)="$event.stopPropagation()">
+                    <textarea [(ngModel)]="respostaTexto" (input)="onRespostaInput($event)" placeholder="Escreva uma resposta... Use @ para mencionar"></textarea>
+                    <app-mencao-dropdown [membros]="c.membros" [termo]="mencaoTermoResposta" [visivel]="mostrarMencoesResposta" (selecionado)="selecionarMencaoResposta($event)"></app-mencao-dropdown>
+                    <div class="comentario-resposta-acoes">
+                      <span>A resposta ficará na conversa da tarefa.</span>
+                      <button type="button" (click)="enviarRespostaRapida(c, $event)" [disabled]="enviandoResposta || !respostaTexto.trim()">{{ enviandoResposta ? 'Enviando...' : 'Enviar' }}</button>
+                    </div>
+                  </div>
+                }
+              </article>
+            }
+          </div>
+        } @else {
+          <p class="comentarios-recentes-vazio">Nenhum comentário recente nas suas tarefas.</p>
+        }
+      </section>
     </aside>
   </div>
 </div>
