@@ -58,7 +58,7 @@ namespace TesisFlow.Core.Servicos.Tarefas
             return tarefa;
         }
 
-        private static string GerarPrefixo(string nomeProjeto)
+        public static string GerarPrefixo(string nomeProjeto)
         {
             var palavras = nomeProjeto.Split(' ', StringSplitOptions.RemoveEmptyEntries);
             var iniciais = new string(palavras.Select(p => char.ToUpperInvariant(p[0])).ToArray());
@@ -75,6 +75,19 @@ namespace TesisFlow.Core.Servicos.Tarefas
             return letras.Length >= 2 ? letras : letras.PadRight(2, 'X');
         }
 
+        public static int MaiorNumeroChave(IEnumerable<string?> chaves)
+        {
+            var maior = 0;
+            foreach (var chave in chaves)
+            {
+                if (chave == null) continue;
+                var partes = chave.Split('-');
+                if (partes.Length == 2 && int.TryParse(partes[1], out var numero) && numero > maior)
+                    maior = numero;
+            }
+            return maior;
+        }
+
         private async Task<string?> GerarChaveSeguraAsync(Projeto projeto)
         {
             try
@@ -85,16 +98,7 @@ namespace TesisFlow.Core.Servicos.Tarefas
                     .Select(t => t.Chave)
                     .ToListAsync();
 
-                var maior = 0;
-                foreach (var chave in chaves)
-                {
-                    if (chave == null) continue;
-                    var partes = chave.Split('-');
-                    if (partes.Length == 2 && int.TryParse(partes[1], out var numero) && numero > maior)
-                        maior = numero;
-                }
-
-                return $"{prefixo}-{maior + 1}";
+                return $"{prefixo}-{MaiorNumeroChave(chaves) + 1}";
             }
             catch
             {

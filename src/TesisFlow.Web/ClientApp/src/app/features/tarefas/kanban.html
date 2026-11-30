@@ -275,7 +275,13 @@
                     @if (tarefa.responsaveis.length > 0) {
                       <div class="tarefa-avatares">
                         @for (r of tarefa.responsaveis.slice(0, 3); track r.id) {
-                          <div class="tarefa-avatar" [matTooltip]="r.nome">{{ r.nome.charAt(0) }}</div>
+                          <div class="tarefa-avatar" [matTooltip]="r.nome">
+                            @if (r.foto) {
+                              <img class="tarefa-avatar-img" [src]="r.foto | authUrl" [alt]="r.nome" />
+                            } @else {
+                              {{ r.nome.charAt(0) }}
+                            }
+                          </div>
                         }
                         @if (tarefa.responsaveis.length > 3) {
                           <span class="tarefa-avatar-count">+{{ tarefa.responsaveis.length - 3 }}</span>
@@ -374,7 +380,13 @@
                   @if (tarefa.responsaveis.length > 0) {
                     <div class="tarefa-avatares">
                       @for (r of tarefa.responsaveis.slice(0, 3); track r.id) {
-                        <div class="tarefa-avatar" [title]="r.nome">{{ r.nome.charAt(0) }}</div>
+                        <div class="tarefa-avatar" [title]="r.nome">
+                          @if (r.foto) {
+                            <img class="tarefa-avatar-img" [src]="r.foto | authUrl" [alt]="r.nome" />
+                          } @else {
+                            {{ r.nome.charAt(0) }}
+                          }
+                        </div>
                       }
                       @if (tarefa.responsaveis.length > 3) {
                         <span class="tarefa-avatar-count">+{{ tarefa.responsaveis.length - 3 }}</span>
@@ -554,7 +566,13 @@
                 @if (tarefa.responsaveis.length > 0) {
                   <div class="tarefa-avatares">
                     @for (r of tarefa.responsaveis.slice(0, 2); track r.id) {
-                      <div class="tarefa-avatar" [matTooltip]="r.nome">{{ r.nome.charAt(0) }}</div>
+                      <div class="tarefa-avatar" [matTooltip]="r.nome">
+                        @if (r.foto) {
+                          <img class="tarefa-avatar-img" [src]="r.foto | authUrl" [alt]="r.nome" />
+                        } @else {
+                          {{ r.nome.charAt(0) }}
+                        }
+                      </div>
                     }
                     @if (tarefa.responsaveis.length > 2) {
                       <span class="tarefa-avatar-count">+{{ tarefa.responsaveis.length - 2 }}</span>

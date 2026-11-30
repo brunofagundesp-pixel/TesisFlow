@@ -1,6 +1,12 @@
 <main class="admin-dashboard">
   <header class="dash-header">
     <div><a routerLink="/admin" class="back-link"><mat-icon>arrow_back</mat-icon> Administração</a><h1>Dashboard administrativo</h1><p>{{ rotuloPeriodoAtivo() }}</p></div>
+    @if (dados()) {
+      <div class="dash-actions">
+        <button type="button" class="dash-action-btn" (click)="exportarCsv()"><mat-icon>download</mat-icon><span>Exportar CSV</span></button>
+        <button type="button" class="dash-action-btn dash-action-btn--primary" (click)="imprimirRelatorio()"><mat-icon>print</mat-icon><span>Imprimir / PDF</span></button>
+      </div>
+    }
   </header>
   @if (carregando()) { <div class="dash-message">Carregando indicadores...</div> }
   @else if (erro()) { <div class="dash-message">Não foi possível carregar os indicadores. <button (click)="carregar()">Tentar novamente</button></div> }
@@ -35,15 +41,17 @@
         <div class="filter-field"><label for="dash-prioridade">Prioridade</label><select id="dash-prioridade" [(ngModel)]="filtros.prioridade"><option value="">Todas as prioridades</option><option value="1">Baixa</option><option value="2">Média</option><option value="3">Alta</option><option value="4">Crítica</option></select></div>
         <div class="filter-field filter-search"><label for="dash-busca">Buscar tarefa</label><div class="search-box"><mat-icon>search</mat-icon><input id="dash-busca" type="search" [(ngModel)]="filtros.busca" placeholder="Título ou código da tarefa" (keyup.enter)="aplicarFiltros()" /></div></div>
       </div>
-      <div class="filter-actions"><span>O período considera a data de criação das tarefas; comentários são contados nas tarefas desse período. Status, abertas e backlog mostram a situação atual.</span><div><button type="button" class="clear-filters" (click)="limparFiltros()"><mat-icon>restart_alt</mat-icon>Limpar</button><button type="button" class="apply-filters" (click)="aplicarFiltros()"><mat-icon>filter_alt</mat-icon>Aplicar filtros</button></div></div>
+      <div class="filter-actions"><span>Todos os indicadores, gráficos e listagens respeitam o período (data de criação das tarefas) e os filtros aplicados.</span><div><button type="button" class="clear-filters" (click)="limparFiltros()"><mat-icon>restart_alt</mat-icon>Limpar</button><button type="button" class="apply-filters" (click)="aplicarFiltros()"><mat-icon>filter_alt</mat-icon>Aplicar filtros</button></div></div>
       </div>
       }
     </section>
     <section class="metric-grid">
       <article class="metric"><mat-icon>add_task</mat-icon><span>Tarefas criadas</span><strong>{{ d.tarefasCriadas }}</strong></article>
-      <article class="metric"><mat-icon>pending_actions</mat-icon><span>Tarefas abertas</span><strong>{{ d.tarefasAbertas }}</strong></article>
       <article class="metric"><mat-icon>task_alt</mat-icon><span>Concluídas (criadas no período)</span><strong>{{ d.tarefasResolvidas }}</strong></article>
+      <article class="metric"><mat-icon>autorenew</mat-icon><span>Em andamento</span><strong>{{ d.tarefasEmAndamento ?? 0 }}</strong></article>
       <article class="metric"><mat-icon>inventory_2</mat-icon><span>Backlog atual</span><strong>{{ d.backlog }}</strong></article>
+      <article class="metric"><mat-icon>event_busy</mat-icon><span>Tarefas atrasadas</span><strong>{{ d.tarefasAtrasadas }}</strong></article>
+      <article class="metric"><mat-icon>priority_high</mat-icon><span>Alta / Crítica em aberto</span><strong>{{ d.tarefasPrioridadeAlta ?? 0 }}</strong></article>
       <article class="metric"><mat-icon>forum</mat-icon><span>Comentários</span><strong>{{ d.comentarios }}</strong></article>
       <article class="metric"><mat-icon>group</mat-icon><span>Usuários ativos</span><strong>{{ d.usuariosAtivos }}</strong></article>
     </section>
@@ -72,9 +80,26 @@
       </div>
     </section>
     <section class="dash-panels">
+      @if (d.tarefasAtencao?.length) {
+        <article class="dash-panel attention-panel"><h2><mat-icon>warning_amber</mat-icon>Tarefas que exigem atenção (atrasadas ou críticas)</h2>
+          <div class="table-scroll"><table><thead><tr><th>Código</th><th>Tarefa</th><th>Projeto / Escola</th><th>Prioridade</th><th>Status</th><th>Entrega</th><th>Responsáveis</th></tr></thead><tbody>
+            @for (t of d.tarefasAtencao; track t.id) {
+              <tr>
+                <td><a class="task-link" [routerLink]="['/tarefas', t.chave || t.id]">{{ t.chave || ('#' + t.id) }}</a></td>
+                <td class="task-title-cell" [title]="t.titulo"><a class="task-title-link" [routerLink]="['/tarefas', t.chave || t.id]">{{ t.titulo }}</a></td>
+                <td><strong>{{ t.projeto }}</strong>@if (t.escola) { <small>{{ t.escola }}</small> }</td>
+                <td><span class="prio-pill" [class]="'prio-pill--' + t.prioridade">{{ labelPrioridade(t.prioridade) }}</span></td>
+                <td>{{ labelStatus(t.status) }}</td>
+                <td [class.due-overdue]="t.atrasada">{{ t.dataEntrega ? (t.dataEntrega | date:'dd/MM/yyyy HH:mm') : '—' }}</td>
+                <td>{{ t.responsaveis.join(', ') || '—' }}</td>
+              </tr>
+            }
+          </tbody></table></div>
+        </article>
+      }
       <article class="dash-panel activity-panel"><h2><mat-icon>groups</mat-icon>Atividade por usuário</h2>
-        <div class="table-scroll"><table><thead><tr><th>Usuário</th><th>Tarefas criadas</th><th>Abertas criadas</th><th>Abertas atribuídas</th><th>Comentários nas tarefas filtradas</th></tr></thead><tbody>
-          @for (u of d.tarefasPorUsuario; track u.id) { <tr><td><strong>{{ nomeUsuario(u) }}</strong><small>{{ u.email || '—' }}</small><div class="user-bar"><i [style.width]="larguraAtividadeUsuario(u)"></i></div></td><td>{{ u.tarefasCriadas }}</td><td>{{ u.tarefasAbertasCriadas }}</td><td>{{ u.tarefasAbertasAtribuidas }}</td><td>{{ u.comentarios }}</td></tr> }
+        <div class="table-scroll"><table><thead><tr><th>Usuário</th><th>Criadas no período</th><th>Concluídas (atribuídas)</th><th>Pendentes (atribuídas)</th><th>Comentários</th></tr></thead><tbody>
+          @for (u of d.tarefasPorUsuario; track u.id) { <tr><td><strong>{{ nomeUsuario(u) }}</strong><small>{{ u.email || '—' }}</small><div class="user-bar"><i [style.width]="larguraAtividadeUsuario(u)"></i></div></td><td>{{ u.tarefasCriadas }}</td><td>{{ u.tarefasConcluidas }}</td><td>{{ u.tarefasAbertasAtribuidas }}</td><td>{{ u.comentarios }}</td></tr> }
         </tbody></table></div>
       </article>
     </section>

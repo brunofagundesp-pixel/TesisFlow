@@ -37,6 +37,7 @@ namespace TesisFlow.Core.Servicos.Tarefas
 
         public async Task<Tarefa?> ObterPorChaveAsync(string chave, int usuarioId)
         {
+            var ehId = int.TryParse(chave, out var id);
             return await _context.Tarefas
                 .AsNoTracking()
                 .AsSplitQuery()
@@ -45,7 +46,7 @@ namespace TesisFlow.Core.Servicos.Tarefas
                 .Include(t => t.TarefaResponsaveis).ThenInclude(tr => tr.Usuario)
                 .Include(t => t.Criador)
                 .Include(t => t.Sprint)
-                .Where(t => t.Chave == chave && t.Ativo)
+                .Where(t => (t.Chave == chave || (ehId && t.Id == id)) && t.Ativo)
                 .Where(PodeVer(usuarioId))
                 .FirstOrDefaultAsync();
         }
