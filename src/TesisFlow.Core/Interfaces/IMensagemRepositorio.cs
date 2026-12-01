@@ -21,6 +21,8 @@ namespace TesisFlow.Core.Interfaces
         Task<int> ContarParticipantesGrupoAsync(int grupoId);
         Task<Dictionary<int, int>> ObterContagemLeiturasGrupoAsync(int grupoId);
         Task<int> ContarNaoLidasGrupoAsync(int grupoId, int usuarioId);
+        Task<bool> TemMencaoNaoLidaGrupoAsync(int grupoId, int usuarioId, string nomeUsuario);
+        Task<string?> ObterNomeUsuarioAsync(int usuarioId);
         Task<Mensagem?> ObterUltimaMensagemGrupoAsync(int grupoId);
         Task<List<int>> MarcarGrupoLidasAsync(int grupoId, int usuarioId);
         Task<Mensagem> AdicionarMensagemGrupoAsync(Mensagem mensagem, int grupoId);

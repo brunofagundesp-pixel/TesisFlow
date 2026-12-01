@@ -108,6 +108,21 @@ builder.Services.AddCors(options =>
 
 var app = builder.Build();
 
+// middleware temporario: loga excecoes nao tratadas em arquivo para diagnostico
+app.Use(async (context, next) =>
+{
+    try
+    {
+        await next();
+    }
+    catch (Exception ex)
+    {
+        var msg = $"[{DateTime.Now:HH:mm:ss}] {context.Request.Method} {context.Request.Path}\n{ex}\n---\n";
+        await File.AppendAllTextAsync("C:\\Temp\\tesisflow-errors.log", msg);
+        throw;
+    }
+});
+
 if (app.Environment.IsDevelopment())
 {
     app.UseDeveloperExceptionPage();

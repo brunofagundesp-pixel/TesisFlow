@@ -487,10 +487,36 @@ namespace TesisFlow.Api.Controllers
         }
 
         [HttpGet("grupo/{grupoId}/ultima-nao-lida")]
-        public async Task<IActionResult> UltimaMensagemGrupoNaoLida(int grupoId)
+        public async Task<IActionResult> UltimaMensagemGrupoNaoLida(int grupoId, [FromQuery] bool mencao = false)
         {
             var usuarioId = UsuarioAtual();
             if (!await _consultar.UsuarioEhParticipanteAsync(grupoId, usuarioId)) return Forbid();
+
+            if (mencao)
+            {
+                var nome = await _db.Usuarios.AsNoTracking()
+                    .Where(u => u.Id == usuarioId)
+                    .Select(u => u.Nome)
+                    .FirstOrDefaultAsync();
+                if (!string.IsNullOrWhiteSpace(nome))
+                {
+                    var nomeTrim = nome.Trim();
+                    var candidatas = await _db.Mensagens.AsNoTracking()
+                        .Where(m => m.Ativo && m.GrupoId == grupoId && m.RemetenteId != usuarioId
+                            && m.Texto != null && m.Texto.Contains("@" + nomeTrim)
+                            && !_db.MensagemLeituras.Any(l => l.MensagemId == m.Id && l.UsuarioId == usuarioId))
+                        .OrderBy(m => m.DataCriacao)
+                        .Select(m => new { m.Id, m.Texto })
+                        .ToListAsync();
+                    var regex = new System.Text.RegularExpressions.Regex(
+                        $@"@{System.Text.RegularExpressions.Regex.Escape(nomeTrim)}(?=\s|$|[.,!?;:)])",
+                        System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+                    var mencaoId = candidatas.FirstOrDefault(c => c.Texto != null && regex.IsMatch(c.Texto))?.Id;
+                    if (mencaoId.HasValue)
+                        return Ok(new { mensagemId = (int?)mencaoId.Value });
+                }
+            }
+
             var mensagemId = await _db.Mensagens.AsNoTracking()
                 .Where(m => m.Ativo && m.GrupoId == grupoId && m.RemetenteId != usuarioId
                     && !_db.MensagemLeituras.Any(l => l.MensagemId == m.Id && l.UsuarioId == usuarioId))

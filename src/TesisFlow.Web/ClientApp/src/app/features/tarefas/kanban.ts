@@ -1175,7 +1175,21 @@ export class KanbanComponent implements OnInit, OnDestroy {
       this.cdr.detectChanges();
 
       this.tarefaService.criar(result).subscribe({
-        next: () => this.carregarTarefas(this.projeto!.id),
+        next: (criada) => {
+          // substitui o placeholder pela tarefa real retornada da API
+          this.tarefaService.obter(criada.id).subscribe({
+            next: (tarefaCompleta) => {
+              this.todasTarefas = this.todasTarefas.map(t => t.id === tempId ? tarefaCompleta : t);
+              this.aplicarFiltros();
+              this.cdr.detectChanges();
+            },
+            error: () => {
+              this.todasTarefas = this.todasTarefas.filter(t => t.id !== tempId);
+              this.aplicarFiltros();
+              this.cdr.detectChanges();
+            },
+          });
+        },
         error: () => {
           this.todasTarefas = this.todasTarefas.filter(t => t.id !== tempId);
           this.aplicarFiltros();
@@ -1213,7 +1227,17 @@ export class KanbanComponent implements OnInit, OnDestroy {
           dataEntrega: result.dataEntrega ?? null,
         };
         this.tarefaService.atualizar(tarefa.id, dto).subscribe({
-          next: () => this.carregarTarefas(this.projeto!.id),
+          next: () => {
+            // busca só a tarefa atualizada, sem recarregar o projeto inteiro
+            this.tarefaService.obter(tarefa.id).subscribe({
+              next: (atualizada) => {
+                this.todasTarefas = this.todasTarefas.map(t => t.id === tarefa.id ? atualizada : t);
+                this.aplicarFiltros();
+                this.cdr.detectChanges();
+              },
+              error: () => this.carregarTarefas(this.projeto!.id),
+            });
+          },
           error: err => console.error('Erro ao salvar tarefa:', err),
         });
       }

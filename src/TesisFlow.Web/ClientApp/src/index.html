@@ -22,6 +22,12 @@
         var el = document.documentElement;
         el.classList.toggle('dark', dark);
         el.setAttribute('data-theme', dark ? 'dark' : 'light');
+
+        var link = document.createElement('link');
+        link.rel = 'preload';
+        link.as = 'image';
+        link.href = dark ? '/chat_bg_dark.png' : '/chat_bg_light.png';
+        document.head.appendChild(link);
       } catch (e) {}
     })();
   </script>

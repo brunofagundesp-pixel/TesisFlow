@@ -30,6 +30,7 @@ export interface GrupoChatContato {
   ultimaMensagem: string;
   ultimaData: Date;
   naoLidas: number;
+  temMencaoNaoLida?: boolean;
   participantes: GrupoParticipante[];
 }
 
@@ -123,6 +124,10 @@ export class ChatService {
   readonly totalNaoLidas = signal(0);
   readonly resultadosBusca = signal<MensagemBuscaChat[]>([]);
   readonly sugestoesBusca = signal<{ usuarioId: number; nome: string; avatar: string; foto?: string }[]>([]);
+
+  // Guarda quantas mensagens não lidas havia ao abrir cada conversa/grupo
+  readonly naoLidasAoAbrirGrupo = signal<Record<number, number>>({});
+  readonly naoLidasAoAbrirDireta = signal<Record<number, number>>({});
 
   private typingTimers = new Map<number, ReturnType<typeof setTimeout>>();
   private digitandoAtual = new Set<number>();
@@ -259,6 +264,7 @@ export class ChatService {
         ultimaMensagem: g.ultimaMensagem,
         ultimaData: g.ultimaData ? new Date(g.ultimaData) : new Date(),
         naoLidas: g.naoLidas,
+        temMencaoNaoLida: g.temMencaoNaoLida ?? false,
         participantes: g.participantes || [],
       })));
       this.recalcularNaoLidas();
@@ -470,11 +476,19 @@ export class ChatService {
       this.inserirMensagemGrupoSeNova(grupoId, mensagemRecebida);
     }
 
+    const mencaoMinha = !ehMinha && !grupoAberto && this.mensagemMencionaUsuarioAtual(msg.texto);
+
     this.grupos.update(lista => {
       const existe = lista.find(g => g.grupoId === grupoId);
       if (existe) {
         return lista.map(g => g.grupoId === grupoId
-          ? { ...g, ultimaMensagem: resumo, ultimaData: msg.data, naoLidas: ehMinha ? g.naoLidas : (grupoAberto ? 0 : g.naoLidas + 1) }
+          ? {
+              ...g,
+              ultimaMensagem: resumo,
+              ultimaData: msg.data,
+              naoLidas: ehMinha ? g.naoLidas : (grupoAberto ? 0 : g.naoLidas + 1),
+              temMencaoNaoLida: grupoAberto ? false : (g.temMencaoNaoLida || mencaoMinha),
+            }
           : g);
       }
       return [...lista, {
@@ -485,6 +499,7 @@ export class ChatService {
         ultimaMensagem: resumo,
         ultimaData: msg.data,
         naoLidas: ehMinha ? 0 : (grupoAberto ? 0 : 1),
+        temMencaoNaoLida: mencaoMinha,
         participantes: [],
       }];
     });
@@ -520,8 +535,18 @@ export class ChatService {
     this.carregarReacoesGrupo(grupoId);
   }
 
-  obterUltimaNaoLidaGrupo(grupoId: number): Observable<{ mensagemId: number | null }> {
-    return this.http.get<{ mensagemId: number | null }>(`/api/Chat/grupo/${grupoId}/ultima-nao-lida`);
+  private mensagemMencionaUsuarioAtual(texto?: string): boolean {
+    if (!texto || !texto.includes('@')) return false;
+    const meuNome = this.auth.usuario()?.nome?.trim();
+    if (!meuNome) return false;
+    const escaped = meuNome.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return new RegExp(`@${escaped}(?=\\s|$|[.,!?;:)])`, 'i').test(texto);
+  }
+
+  obterUltimaNaoLidaGrupo(grupoId: number, mencao = false): Observable<{ mensagemId: number | null }> {
+    return this.http.get<{ mensagemId: number | null }>(`/api/Chat/grupo/${grupoId}/ultima-nao-lida`, {
+      params: mencao ? { mencao: 'true' } : {},
+    });
   }
 
   carregarReacoesConversa(usuarioId: number): void {
@@ -625,6 +650,9 @@ export class ChatService {
 
     this.conversaAtiva.set({ tipo: 'direta', id: usuarioId });
 
+    const naoLidas = this.contatos().find(c => c.usuarioId === usuarioId)?.naoLidas ?? 0;
+    this.naoLidasAoAbrirDireta.update(m => ({ ...m, [usuarioId]: naoLidas }));
+
     this.contatos.update(lista => lista.map(c =>
       c.usuarioId === usuarioId ? { ...c, naoLidas: 0 } : c
     ));
@@ -644,8 +672,11 @@ export class ChatService {
 
     this.conversaAtiva.set({ tipo: 'grupo', id: grupoId });
 
+    const naoLidas = this.grupos().find(g => g.grupoId === grupoId)?.naoLidas ?? 0;
+    this.naoLidasAoAbrirGrupo.update(m => ({ ...m, [grupoId]: naoLidas }));
+
     this.grupos.update(lista => lista.map(g =>
-      g.grupoId === grupoId ? { ...g, naoLidas: 0 } : g
+      g.grupoId === grupoId ? { ...g, naoLidas: 0, temMencaoNaoLida: false } : g
     ));
     this.recalcularNaoLidas();
 
@@ -654,6 +685,14 @@ export class ChatService {
 
     if (!this._mensagensGrupoMap()[grupoId] || this._mensagensGrupoMap()[grupoId].length === 0) {
       this.carregarMensagensGrupo(grupoId);
+    }
+  }
+
+  limparNaoLidasAoAbrir(tipo: 'direta' | 'grupo', id: number): void {
+    if (tipo === 'grupo') {
+      this.naoLidasAoAbrirGrupo.update(m => ({ ...m, [id]: 0 }));
+    } else {
+      this.naoLidasAoAbrirDireta.update(m => ({ ...m, [id]: 0 }));
     }
   }
 

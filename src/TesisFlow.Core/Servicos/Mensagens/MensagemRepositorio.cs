@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using TesisFlow.Contexto.Contextos;
 using TesisFlow.Core.Interfaces;
@@ -199,6 +200,32 @@ namespace TesisFlow.Core.Servicos.Mensagens
             return await _context.Mensagens.CountAsync(m =>
                 m.Ativo && m.GrupoId == grupoId && m.RemetenteId != usuarioId &&
                 !_context.MensagemLeituras.Any(l => l.MensagemId == m.Id && l.UsuarioId == usuarioId));
+        }
+
+        public async Task<string?> ObterNomeUsuarioAsync(int usuarioId)
+        {
+            return await _context.Usuarios
+                .AsNoTracking()
+                .Where(u => u.Id == usuarioId)
+                .Select(u => u.Nome)
+                .FirstOrDefaultAsync();
+        }
+
+        public async Task<bool> TemMencaoNaoLidaGrupoAsync(int grupoId, int usuarioId, string nomeUsuario)
+        {
+            if (string.IsNullOrWhiteSpace(nomeUsuario)) return false;
+            var nomeTrim = nomeUsuario.Trim();
+            var textos = await _context.Mensagens
+                .AsNoTracking()
+                .Where(m => m.Ativo && m.GrupoId == grupoId && m.RemetenteId != usuarioId
+                    && m.Texto != null && m.Texto.Contains("@" + nomeTrim)
+                    && !_context.MensagemLeituras.Any(l => l.MensagemId == m.Id && l.UsuarioId == usuarioId))
+                .Select(m => m.Texto!)
+                .ToListAsync();
+
+            if (textos.Count == 0) return false;
+            var regex = new Regex($@"@{Regex.Escape(nomeTrim)}(?=\s|$|[.,!?;:)])", RegexOptions.IgnoreCase);
+            return textos.Any(t => regex.IsMatch(t));
         }
 
         public async Task<Mensagem?> ObterUltimaMensagemGrupoAsync(int grupoId)

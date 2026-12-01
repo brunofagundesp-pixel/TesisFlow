@@ -342,11 +342,23 @@
   flex-direction: column;
 }
 
-.chat-rolar-abaixo {
+.chat-floating-acoes {
   position: absolute;
   bottom: 0.75rem;
-  left: 50%;
-  transform: translateX(-50%);
+  right: 0.75rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  z-index: 5;
+  pointer-events: none;
+
+  button {
+    pointer-events: auto;
+  }
+}
+
+.chat-rolar-abaixo {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -358,12 +370,37 @@
   border: 1px solid var(--tf-border);
   cursor: pointer;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
-  z-index: 5;
   transition: background 0.15s, color 0.15s;
 
   &:hover { background: var(--tf-surface-soft); color: var(--tf-primary); }
 
   mat-icon { font-size: 1.4rem; width: 1.4rem; height: 1.4rem; }
+}
+
+.chat-ir-mencao {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--tf-primary);
+  color: #fff;
+  border: none;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.22);
+  transition: background 0.15s, transform 0.15s;
+
+  &:hover {
+    background: var(--tf-primary-hover);
+    transform: translateY(-1px);
+  }
+}
+
+.chat-ir-mencao-arroba {
+  font-size: 1.05rem;
+  font-weight: 700;
+  line-height: 1;
 }
 
 .chat-mensagens {
@@ -394,6 +431,32 @@
   font-weight: 600;
   color: var(--tf-text-faint);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+}
+
+.chat-nao-lidas-separador {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  align-self: stretch;
+  padding: 0.25rem 0;
+}
+
+.chat-nao-lidas-linha {
+  flex: 1;
+  height: 1px;
+  background: var(--tf-primary);
+  opacity: 0.35;
+}
+
+.chat-nao-lidas-label {
+  padding: 0.2rem 0.65rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--tf-primary) 14%, var(--tf-surface));
+  border: 1px solid var(--tf-primary);
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: var(--tf-primary);
+  white-space: nowrap;
 }
 
 .chat-msg {
@@ -443,6 +506,28 @@
   color: var(--tf-text-body);
   line-height: 1.4;
   word-break: break-word;
+
+  ::ng-deep .chat-mencao {
+    font-weight: 600;
+    padding: 1px 5px;
+    border-radius: 4px;
+
+    &--minha {
+      color: #fff;
+      background: rgba(255, 255, 255, 0.24);
+    }
+
+    &--outro {
+      color: var(--tf-primary);
+      background: var(--tf-primary-light);
+    }
+
+    &--eu {
+      color: var(--tf-primary);
+      background: color-mix(in srgb, var(--tf-primary) 20%, transparent);
+      font-weight: 700;
+    }
+  }
 }
 
 .chat-msg-data {

@@ -32,8 +32,7 @@ namespace TesisFlow.Core.Servicos.Tarefas
 
         private Expression<Func<Tarefa, bool>> PodeVer(int usuarioId) =>
             t => t.Projeto.LiderId == usuarioId ||
-                 _context.ProjetoMembros.Any(pm => pm.ProjetoId == t.ProjetoId
-                     && pm.UsuarioId == usuarioId && pm.Ativo && pm.Status == Modelo.Enums.StatusConvite.Aceito);
+                 t.Projeto.Membros.Any(pm => pm.UsuarioId == usuarioId && pm.Ativo && pm.Status == Modelo.Enums.StatusConvite.Aceito);
 
         public async Task<Tarefa?> ObterPorChaveAsync(string chave, int usuarioId)
         {
@@ -208,10 +207,16 @@ namespace TesisFlow.Core.Servicos.Tarefas
             var lista = itens.ToList();
             if (lista.Count == 0) return;
 
+            var ids = lista.Select(i => i.Id).ToList();
+            var tarefas = await _context.Tarefas
+                .Where(t => ids.Contains(t.Id))
+                .ToListAsync();
+
+            var tarefaMap = tarefas.ToDictionary(t => t.Id);
+
             foreach (var item in lista)
             {
-                var tarefa = await _context.Tarefas.FindAsync(item.Id);
-                if (tarefa == null) continue;
+                if (!tarefaMap.TryGetValue(item.Id, out var tarefa)) continue;
 
                 tarefa.Ordem = item.Ordem;
                 tarefa.Status = (Modelo.Enums.StatusTarefa)item.Status;

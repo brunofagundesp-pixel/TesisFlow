@@ -213,9 +213,11 @@
                 <span class="chat-contato-msg">{{ g.ultimaMensagem }}</span>
                 @if (g.naoLidas > 0) {
                   <span class="chat-badge">{{ g.naoLidas }}</span>
-                  <button type="button" class="chat-ir-nao-lida" title="Ir para a mensagem não lida mais recente" (click)="irParaUltimaNaoLidaGrupo(g.grupoId, $event)">
-                    <mat-icon>alternate_email</mat-icon>
-                  </button>
+                  @if (g.temMencaoNaoLida) {
+                    <button type="button" class="chat-ir-nao-lida" title="Ir para a menção não lida" (click)="irParaUltimaNaoLidaGrupo(g.grupoId, $event)">
+                      <mat-icon>alternate_email</mat-icon>
+                    </button>
+                  }
                 }
               </div>
             </div>
@@ -310,6 +312,14 @@
         @if (rotuloData) {
           <div class="chat-data-separador">{{ rotuloData }}</div>
         }
+        @let rotuloNaoLidas = separadorNaoLidas($index);
+        @if (rotuloNaoLidas) {
+          <div class="chat-nao-lidas-separador">
+            <span class="chat-nao-lidas-linha"></span>
+            <span class="chat-nao-lidas-label">{{ rotuloNaoLidas }}</span>
+            <span class="chat-nao-lidas-linha"></span>
+          </div>
+        }
         <div class="chat-msg" id="msg-{{ m.id }}" [class.chat-msg--meu]="m.remetenteId === meuId" [class.chat-msg--com-reacoes]="reacoesMensagem(m.id).length > 0">
           <div class="chat-msg-conteudo" [class.chat-msg-conteudo--meu]="m.remetenteId === meuId">
             <div class="chat-msg-bubble" [class.chat-msg-bubble--meu]="m.remetenteId === meuId">
@@ -360,7 +370,7 @@
                   </div>
                 </div>
               } @else {
-                <span class="chat-msg-texto">{{ m.texto }}</span>
+                <span class="chat-msg-texto" [innerHTML]="renderizarTexto(m.texto, m.remetenteId === meuId)"></span>
               }
               <div class="chat-msg-rodape">
                 <span class="chat-msg-data">{{ m.data | date:'HH:mm' }}</span>
@@ -421,10 +431,19 @@
       }
     </div>
 
-    @if (mostrarRolarAbaixo) {
-      <button class="chat-rolar-abaixo" (click)="rolarParaBaixo()" title="Ir para a última mensagem">
-        <mat-icon>keyboard_arrow_down</mat-icon>
-      </button>
+    @if (mostrarRolarAbaixo || mostrarIrMencao) {
+      <div class="chat-floating-acoes">
+        @if (mostrarIrMencao) {
+          <button type="button" class="chat-ir-mencao" (click)="irParaMencao()" title="Ir para nova menção">
+            <span class="chat-ir-mencao-arroba">&#64;</span>
+          </button>
+        }
+        @if (mostrarRolarAbaixo) {
+          <button class="chat-rolar-abaixo" (click)="rolarParaBaixo()" title="Ir para a última mensagem">
+            <mat-icon>keyboard_arrow_down</mat-icon>
+          </button>
+        }
+      </div>
     }
     </div>
 

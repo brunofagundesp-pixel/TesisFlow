@@ -97,6 +97,7 @@ namespace TesisFlow.Modelo.DTOs
         public string UltimaMensagem { get; set; } = string.Empty;
         public DateTime? UltimaData { get; set; }
         public int NaoLidas { get; set; }
+        public bool TemMencaoNaoLida { get; set; }
         public List<GrupoParticipanteDTO> Participantes { get; set; } = new();
     }
 

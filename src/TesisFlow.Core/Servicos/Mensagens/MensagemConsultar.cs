@@ -159,12 +159,15 @@ namespace TesisFlow.Core.Servicos.Mensagens
         public async Task<IEnumerable<GrupoChatDTO>> ObterGruposAsync(int usuarioId)
         {
             var grupos = await _repositorio.ObterGruposDoUsuarioAsync(usuarioId);
+            var nomeUsuario = await _repositorio.ObterNomeUsuarioAsync(usuarioId) ?? string.Empty;
             var dtos = new List<GrupoChatDTO>();
 
             foreach (var g in grupos)
             {
                 var naoLidas = await _repositorio.ContarNaoLidasGrupoAsync(g.Id, usuarioId);
-                dtos.Add(await MontarGrupoDtoAsync(g, naoLidas));
+                var temMencaoNaoLida = naoLidas > 0 && !string.IsNullOrWhiteSpace(nomeUsuario)
+                    && await _repositorio.TemMencaoNaoLidaGrupoAsync(g.Id, usuarioId, nomeUsuario);
+                dtos.Add(await MontarGrupoDtoAsync(g, naoLidas, temMencaoNaoLida));
             }
 
             return dtos.OrderByDescending(d => d.UltimaData).ToList();
@@ -177,7 +180,7 @@ namespace TesisFlow.Core.Servicos.Mensagens
             return await MontarGrupoDtoAsync(grupo, 0);
         }
 
-        private async Task<GrupoChatDTO> MontarGrupoDtoAsync(GrupoChat g, int naoLidas)
+        private async Task<GrupoChatDTO> MontarGrupoDtoAsync(GrupoChat g, int naoLidas, bool temMencaoNaoLida = false)
         {
             var ultima = await _repositorio.ObterUltimaMensagemGrupoAsync(g.Id);
 
@@ -189,6 +192,7 @@ namespace TesisFlow.Core.Servicos.Mensagens
                 UltimaMensagem = ultima == null ? string.Empty : Resumo(ultima),
                 UltimaData = ultima == null ? ComoUtc(g.DataCriacao) : ComoUtc(ultima.DataCriacao),
                 NaoLidas = naoLidas,
+                TemMencaoNaoLida = temMencaoNaoLida,
                 Participantes = g.Participantes
                     .Where(p => p.Ativo)
                     .Select(p => new GrupoParticipanteDTO

@@ -53,6 +53,10 @@ namespace TesisFlow.Core.Servicos.Tarefas
             };
 
             await _repositorio.AdicionarAsync(tarefa);
+
+            if (dto.CriadorId > 0 && !dto.ResponsavelIds.Contains(dto.CriadorId))
+                dto.ResponsavelIds.Add(dto.CriadorId);
+
             await SalvarResponsaveisAsync(tarefa.Id, dto.ResponsavelIds, dto.CriadorId, registrarHistorico: false);
             await SincronizarContatoAsync(tarefa);
             return tarefa;
@@ -112,6 +116,7 @@ namespace TesisFlow.Core.Servicos.Tarefas
                 ?? throw new KeyNotFoundException("Tarefa não encontrada.");
 
             var colegioIdAnterior = tarefa.ColegioId;
+            var atorId = dto.AtorId ?? dto.CriadorId;
 
             var alteracoes = new List<(string campo, string? antigo, string? novo)>();
 
@@ -125,9 +130,15 @@ namespace TesisFlow.Core.Servicos.Tarefas
                 alteracoes.Add(("Prioridade", PrioridadeLabel(tarefa.Prioridade), PrioridadeLabel(dto.Prioridade)));
             if (tarefa.CategoriaId != dto.Tipo)
             {
-                var categoriaAntiga = await _context.Categorias.FindAsync(tarefa.CategoriaId);
-                var categoriaNova = await _context.Categorias.FindAsync(dto.Tipo);
-                alteracoes.Add(("Tipo de tarefa", categoriaAntiga?.Nome, categoriaNova?.Nome));
+                var catIdAntigo = tarefa.CategoriaId;
+                var catIdNovo = dto.Tipo;
+                var nomesCat = await _context.Categorias
+                    .Where(c => c.Id == catIdAntigo || c.Id == catIdNovo)
+                    .Select(c => new { c.Id, c.Nome })
+                    .ToListAsync();
+                var nomeAntigo = nomesCat.FirstOrDefault(c => c.Id == catIdAntigo)?.Nome;
+                var nomeNovo = nomesCat.FirstOrDefault(c => c.Id == catIdNovo)?.Nome;
+                alteracoes.Add(("Tipo de tarefa", (string?)nomeAntigo, (string?)nomeNovo));
             }
             if (tarefa.ColegioId != dto.ColegioId || tarefa.ColegioNome != dto.ColegioNome)
                 alteracoes.Add(("Colégio", tarefa.ColegioNome, dto.ColegioNome));
@@ -140,8 +151,6 @@ namespace TesisFlow.Core.Servicos.Tarefas
 
             var precisaSincronizar = alteracoes.Any(a => a.campo is "Titulo" or "Descricao" or "Status" or "Colégio" or "Contato")
                 || (dto.ColegioId != null && tarefa.ContatoId == null);
-
-            var atorId = dto.AtorId ?? dto.CriadorId;
 
             tarefa.Titulo = dto.Titulo;
             tarefa.Descricao = dto.Descricao;
@@ -160,8 +169,7 @@ namespace TesisFlow.Core.Servicos.Tarefas
             if (dto.Status == Modelo.Enums.StatusTarefa.Feito && tarefa.DataConclusao == null)
                 tarefa.DataConclusao = DateTime.UtcNow;
 
-            await _context.SaveChangesAsync();
-
+            // adiciona histórico junto antes do SaveChanges — um único roundtrip
             foreach (var (campo, antigo, novo) in alteracoes)
             {
                 _context.HistoricoTarefas.Add(new Modelo.Entidades.HistoricoTarefa
@@ -173,14 +181,13 @@ namespace TesisFlow.Core.Servicos.Tarefas
                     UsuarioId = atorId
                 });
             }
+
             await _context.SaveChangesAsync();
 
             await SalvarResponsaveisAsync(id, dto.ResponsavelIds, atorId, registrarHistorico: true);
 
             if (alteracoes.Any(a => a.campo == "Status"))
-            {
                 await NotificarMovimentacaoAsync(id, dto.Status, atorId);
-            }
 
             if (dto.ColegioId != null)
             {
@@ -237,19 +244,14 @@ namespace TesisFlow.Core.Servicos.Tarefas
             if (registrarHistorico && (removidos.Count > 0 || adicionados.Count > 0))
             {
                 var ids = removidos.Select(r => r.UsuarioId).Concat(adicionados).Distinct().ToList();
-                var nomes = new Dictionary<int, string>();
-                foreach (var id in ids)
-                {
-                    var nome = await _context.Usuarios
-                        .AsNoTracking()
-                        .Where(u => u.Id == id)
-                        .Select(u => u.Nome)
-                        .FirstOrDefaultAsync();
-                    if (nome != null)
-                        nomes[id] = nome;
-                }
+                var nomes = await _context.Usuarios
+                    .AsNoTracking()
+                    .Where(u => ids.Contains(u.Id))
+                    .Select(u => new { u.Id, u.Nome })
+                    .ToListAsync();
+                var nomesDict = nomes.ToDictionary(u => u.Id, u => u.Nome);
 
-                string Nome(int id) => nomes.TryGetValue(id, out var n) ? n : "Usuário";
+                string Nome(int id) => nomesDict.TryGetValue(id, out var n) ? n : "Usuário";
 
                 foreach (var r in removidos)
                 {
@@ -425,13 +427,20 @@ namespace TesisFlow.Core.Servicos.Tarefas
 
         public async Task ReordenarAsync(List<TarefaMoverDTO> itens)
         {
+            if (itens.Count == 0) return;
+
             var historicos = new List<HistoricoTarefa>();
             var movimentacoes = new List<TarefaMoverDTO>();
 
+            var ids = itens.Select(i => i.Id).ToList();
+            var tarefas = await _context.Tarefas
+                .Where(t => ids.Contains(t.Id))
+                .ToListAsync();
+            var tarefaMap = tarefas.ToDictionary(t => t.Id);
+
             foreach (var item in itens)
             {
-                var tarefa = await _context.Tarefas.FindAsync(item.Id);
-                if (tarefa == null) continue;
+                if (!tarefaMap.TryGetValue(item.Id, out var tarefa)) continue;
 
                 var statusAnterior = tarefa.Status;
                 tarefa.Ordem = item.Ordem;
@@ -449,33 +458,24 @@ namespace TesisFlow.Core.Servicos.Tarefas
                         ValorNovo = StatusLabel(item.Status),
                         UsuarioId = item.UsuarioId ?? tarefa.CriadorId
                     });
-
                     movimentacoes.Add(item);
                 }
             }
 
+            if (historicos.Count > 0)
+                _context.HistoricoTarefas.AddRange(historicos);
+
             await _context.SaveChangesAsync();
 
-            if (historicos.Count > 0)
-            {
-                _context.HistoricoTarefas.AddRange(historicos);
-                await _context.SaveChangesAsync();
-            }
-
             foreach (var item in movimentacoes)
-            {
                 await NotificarMovimentacaoAsync(item.Id, item.Status, item.UsuarioId);
-            }
         }
 
         public async Task AlterarStatusEmMassaAsync(List<int> ids, Modelo.Enums.StatusTarefa status, int usuarioId)
         {
-            var tarefas = new List<Tarefa>();
-            foreach (var id in ids)
-            {
-                var tarefa = await _context.Tarefas.FindAsync(id);
-                if (tarefa != null) tarefas.Add(tarefa);
-            }
+            var tarefas = await _context.Tarefas
+                .Where(t => ids.Contains(t.Id))
+                .ToListAsync();
 
             var historicos = new List<HistoricoTarefa>();
             var movimentacoes = new List<Tarefa>();
@@ -500,28 +500,21 @@ namespace TesisFlow.Core.Servicos.Tarefas
                 movimentacoes.Add(tarefa);
             }
 
-            if (tarefas.Count > 0) await _context.SaveChangesAsync();
-
             if (historicos.Count > 0)
-            {
                 _context.HistoricoTarefas.AddRange(historicos);
+
+            if (tarefas.Count > 0)
                 await _context.SaveChangesAsync();
-            }
 
             foreach (var tarefa in movimentacoes)
-            {
                 await NotificarMovimentacaoAsync(tarefa.Id, status, usuarioId);
-            }
         }
 
         public async Task AlterarPrioridadeEmMassaAsync(List<int> ids, Modelo.Enums.PrioridadeTarefa prioridade, int usuarioId)
         {
-            var tarefas = new List<Tarefa>();
-            foreach (var id in ids)
-            {
-                var tarefa = await _context.Tarefas.FindAsync(id);
-                if (tarefa != null) tarefas.Add(tarefa);
-            }
+            var tarefas = await _context.Tarefas
+                .Where(t => ids.Contains(t.Id))
+                .ToListAsync();
 
             var historicos = new List<HistoricoTarefa>();
 
@@ -541,13 +534,11 @@ namespace TesisFlow.Core.Servicos.Tarefas
                 tarefa.Prioridade = prioridade;
             }
 
-            if (tarefas.Count > 0) await _context.SaveChangesAsync();
-
             if (historicos.Count > 0)
-            {
                 _context.HistoricoTarefas.AddRange(historicos);
+
+            if (tarefas.Count > 0)
                 await _context.SaveChangesAsync();
-            }
         }
     }
 }

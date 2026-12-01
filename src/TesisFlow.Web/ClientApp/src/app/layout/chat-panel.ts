@@ -6,6 +6,7 @@ import { TextFieldModule } from '@angular/cdk/text-field';
 import { DatePipe } from '@angular/common';
 import { Router } from '@angular/router';
 import { MatDialog } from '@angular/material/dialog';
+import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { AuthService } from '../core/services/auth.service';
 import { AuthUrlPipe, comToken } from '../core/auth-url';
 import { ChatService, ContatoChat, GrupoChatContato, GrupoParticipante, MensagemChat, MensagemVinculo, MensagemBuscaChat, ReacaoChat } from '../core/services/chat.service';
@@ -53,6 +54,10 @@ export class ChatPanelComponent implements OnInit, OnDestroy {
   buscando = false;
   termoBuscaMensagem = '';
 
+  // Botão flutuante de menção (@)
+  mostrarIrMencao = false;
+  private _idsMensagensMencao: number[] = [];
+
   gravando = false;
   tempoGravacao = 0;
   private mediaRecorder: MediaRecorder | null = null;
@@ -65,6 +70,10 @@ export class ChatPanelComponent implements OnInit, OnDestroy {
 
   private ultimaConversa: string | null = null;
   private ultimaContagem = -1;
+  private _pendenteNaoLidas = 0;
+  // índice da primeira mensagem não lida ao abrir — usado para o separador e scroll inicial
+  private indiceNaoLidas = -1;
+  private separadorDismissado = false;
 
   constructor(
     public chatService: ChatService,
@@ -73,6 +82,7 @@ export class ChatPanelComponent implements OnInit, OnDestroy {
     private dialog: MatDialog,
     private router: Router,
     private notificacaoService: NotificacaoService,
+    private sanitizer: DomSanitizer,
   ) {
     effect(() => {
       const a = this.chatService.conversaAtiva();
@@ -82,27 +92,85 @@ export class ChatPanelComponent implements OnInit, OnDestroy {
       if (!key) {
         this.ultimaConversa = null;
         this.ultimaContagem = -1;
+        this._pendenteNaoLidas = 0;
+        this.indiceNaoLidas = -1;
+        this.separadorDismissado = false;
+        this.mostrarIrMencao = false;
+        this._idsMensagensMencao = [];
         return;
       }
 
       if (key !== this.ultimaConversa) {
         this.ultimaConversa = key;
         this.ultimaContagem = count;
-        this.agendarRolagemParaFinal();
+        this.separadorDismissado = false;
+        this.mostrarIrMencao = false;
+        this._idsMensagensMencao = [];
+
+        const naoLidas = a.tipo === 'grupo'
+          ? (this.chatService.naoLidasAoAbrirGrupo()[a.id] ?? 0)
+          : (this.chatService.naoLidasAoAbrirDireta()[a.id] ?? 0);
+
+        if (naoLidas > 0) {
+          if (count > 0) {
+            this._pendenteNaoLidas = 0;
+            this.inicializarNaoLidasAoAbrir(a.tipo, naoLidas, count);
+          } else {
+            // Mensagens ainda carregando via HTTP; processa assim que chegarem
+            this._pendenteNaoLidas = naoLidas;
+          }
+        } else {
+          this._pendenteNaoLidas = 0;
+          this.indiceNaoLidas = -1;
+          this.agendarRolagemParaFinal();
+        }
         return;
       }
 
       if (count !== this.ultimaContagem) {
+        const prevCount = this.ultimaContagem;
         this.ultimaContagem = count;
+
+        if (this._pendenteNaoLidas > 0 && count > 0) {
+          const naoLidas = this._pendenteNaoLidas;
+          this._pendenteNaoLidas = 0;
+          this.inicializarNaoLidasAoAbrir(a.tipo, naoLidas, count);
+          return;
+        }
+
         const el = this.mensagensContainer?.nativeElement;
         if (!el) {
           this.agendarRolagemParaFinal();
           return;
         }
         const pertoDoFinal = el.scrollHeight - el.scrollTop - el.clientHeight < 200;
-        if (pertoDoFinal) this.agendarRolagemParaFinal();
+        if (pertoDoFinal) {
+          this.agendarRolagemParaFinal();
+        } else if (a.tipo === 'grupo' && prevCount >= 0 && count > prevCount) {
+          const novas = this.mensagensAtivas.slice(prevCount);
+          for (const m of novas) {
+            if (this.temMencaoMinha(m) && !this._idsMensagensMencao.includes(m.id)) {
+              this._idsMensagensMencao.push(m.id);
+            }
+          }
+          this.mostrarIrMencao = this._idsMensagensMencao.length > 0;
+        }
       }
     });
+  }
+
+  private inicializarNaoLidasAoAbrir(tipo: 'direta' | 'grupo', naoLidas: number, count: number): void {
+    this.indiceNaoLidas = Math.max(0, count - naoLidas);
+    requestAnimationFrame(() => this.rolarParaIndice(this.indiceNaoLidas));
+
+    if (tipo === 'grupo') {
+      const novas = this.mensagensAtivas.slice(this.indiceNaoLidas);
+      this._idsMensagensMencao = novas.filter(m => this.temMencaoMinha(m)).map(m => m.id);
+      this.mostrarIrMencao = this._idsMensagensMencao.length > 0;
+      if (this.mostrarIrMencao) {
+        setTimeout(() => this.atualizarVisibilidadeMencoes(), 180);
+      }
+    }
   }
 
   ngOnInit(): void {
@@ -200,6 +268,97 @@ export class ChatPanelComponent implements OnInit, OnDestroy {
     return this.mesmoDia(m.data, anterior.data) ? null : this.formatarData(m.data);
   }
 
+  /** Retorna o texto do separador de novas mensagens para o índice, ou null */
+  separadorNaoLidas(index: number): string | null {
+    if (this.separadorDismissado || this.indiceNaoLidas < 0) return null;
+    if (index !== this.indiceNaoLidas) return null;
+    const total = this.mensagensAtivas.length - this.indiceNaoLidas;
+    return total === 1 ? '1 mensagem nova' : `${total} mensagens novas`;
+  }
+
+  /** Renderiza o texto da mensagem convertendo @Nome em spans estilizados */
+  renderizarTexto(texto: string, ehMinha: boolean): SafeHtml {
+    if (!texto) return this.sanitizer.bypassSecurityTrustHtml('');
+    const escaped = this.escapeHtml(texto);
+    if (!this.ehGrupo || !texto.includes('@')) {
+      return this.sanitizer.bypassSecurityTrustHtml(escaped);
+    }
+
+    const meuNome = this.auth.usuario()?.nome?.trim() ?? '';
+    const participantes = this.grupoAtivo?.participantes ?? [];
+    const nomesSet = new Set<string>();
+    if (meuNome) nomesSet.add(meuNome);
+    for (const p of participantes) {
+      if (p.nome?.trim()) nomesSet.add(p.nome.trim());
+    }
+    if (nomesSet.size === 0) {
+      return this.sanitizer.bypassSecurityTrustHtml(escaped);
+    }
+
+    // Ordena do maior para o menor para evitar que "João" case antes de "João Silva"
+    const nomesOrdenados = Array.from(nomesSet).sort((a, b) => b.length - a.length);
+    const pattern = nomesOrdenados.map(n => this.escapeRegex(this.escapeHtml(n))).join('|');
+    const regex = new RegExp(`@(${pattern})(?=\\s|$|[.,!?;:)])`, 'gi');
+
+    const resultado = escaped.replace(regex, (_match, nome) => {
+      const ehEuMesmo = meuNome !== '' && nome.toLowerCase() === this.escapeHtml(meuNome).toLowerCase();
+      if (ehMinha) {
+        return `<span class="chat-mencao chat-mencao--minha">@${nome}</span>`;
+      } else if (ehEuMesmo) {
+        return `<span class="chat-mencao chat-mencao--eu">@${nome}</span>`;
+      } else {
+        return `<span class="chat-mencao chat-mencao--outro">@${nome}</span>`;
+      }
+    });
+
+    return this.sanitizer.bypassSecurityTrustHtml(resultado);
+  }
+
+  private escapeHtml(text: string): string {
+    return text
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  private escapeRegex(text: string): string {
+    return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  }
+
+  /** Verifica se a mensagem menciona o usuário atual */
+  temMencaoMinha(m: MensagemChat): boolean {
+    if (!m.texto || m.remetenteId === this.meuId) return false;
+    const meuNome = this.auth.usuario()?.nome?.trim() ?? '';
+    if (!meuNome) return false;
+    const escapedNome = this.escapeRegex(meuNome);
+    return new RegExp(`@${escapedNome}(?=\\s|$|[.,!?;:)])`, 'i').test(m.texto);
+  }
+
+  irParaMencao(): void {
+    const id = this._idsMensagensMencao.shift();
+    if (id == null) {
+      this.mostrarIrMencao = false;
+      return;
+    }
+    this.rolarParaMensagem(id);
+    this.mostrarIrMencao = this._idsMensagensMencao.length > 0;
+  }
+
+  private atualizarVisibilidadeMencoes(): void {
+    const el = this.mensagensContainer?.nativeElement;
+    if (!el || this._idsMensagensMencao.length === 0) return;
+    const containerRect = el.getBoundingClientRect();
+    this._idsMensagensMencao = this._idsMensagensMencao.filter(id => {
+      const mencaoEl = el.querySelector(`#msg-${id}`) as HTMLElement | null;
+      if (!mencaoEl) return true;
+      const rect = mencaoEl.getBoundingClientRect();
+      const visivel = rect.top >= containerRect.top - 10 && rect.bottom <= containerRect.bottom + 20;
+      return !visivel;
+    });
+    this.mostrarIrMencao = this._idsMensagensMencao.length > 0;
+  }
+
   private mesmoDia(a: Date, b: Date): boolean {
     return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
   }
@@ -254,7 +413,7 @@ export class ChatPanelComponent implements OnInit, OnDestroy {
 
   irParaUltimaNaoLidaGrupo(id: number, event: Event): void {
     event.stopPropagation();
-    this.chatService.obterUltimaNaoLidaGrupo(id).subscribe({
+    this.chatService.obterUltimaNaoLidaGrupo(id, true).subscribe({
       next: ({ mensagemId }) => {
         this.abrirGrupo(id);
         if (mensagemId) setTimeout(() => this.rolarParaMensagem(mensagemId), 350);
@@ -278,6 +437,11 @@ export class ChatPanelComponent implements OnInit, OnDestroy {
       return;
     }
     this.mostrarRolarAbaixo = false;
+    this.indiceNaoLidas = -1;
+    this.separadorDismissado = false;
+    this.mostrarIrMencao = false;
+    this._idsMensagensMencao = [];
+    this._pendenteNaoLidas = 0;
     this.fecharBusca();
     this.chatService.fecharConversa();
   }
@@ -424,6 +588,30 @@ export class ChatPanelComponent implements OnInit, OnDestroy {
     const el = this.mensagensContainer?.nativeElement;
     if (!el || this.carregandoAntigas) return;
     this.mostrarRolarAbaixo = el.scrollHeight - el.scrollTop - el.clientHeight > 120;
+
+    // Dismiss do separador quando chegar na última mensagem não lida
+    if (!this.separadorDismissado && this.indiceNaoLidas >= 0) {
+      const ultimaNaoLidaIdx = this.mensagensAtivas.length - 1;
+      const msgId = this.mensagensAtivas[ultimaNaoLidaIdx]?.id;
+      if (msgId) {
+        const msgEl = el.querySelector(`#msg-${msgId}`) as HTMLElement | null;
+        if (msgEl) {
+          const msgBottom = msgEl.getBoundingClientRect().bottom;
+          const containerBottom = el.getBoundingClientRect().bottom;
+          if (msgBottom <= containerBottom + 20) {
+            this.separadorDismissado = true;
+            const a = this.chatService.conversaAtiva();
+            if (a) this.chatService.limparNaoLidasAoAbrir(a.tipo, a.id);
+          }
+        }
+      }
+    }
+
+    // Dismiss do botão de menção quando a mensagem ficou visível
+    if (this.mostrarIrMencao) {
+      this.atualizarVisibilidadeMencoes();
+    }
+
     if (el.scrollTop <= 30) this.carregarAntigas();
   }
 
@@ -438,6 +626,31 @@ export class ChatPanelComponent implements OnInit, OnDestroy {
     requestAnimationFrame(() => {
       const el = this.mensagensContainer?.nativeElement;
       if (el) el.scrollTop = el.scrollHeight;
+    });
+  }
+
+  private rolarParaIndice(index: number): void {
+    requestAnimationFrame(() => {
+      const el = this.mensagensContainer?.nativeElement;
+      if (!el) return;
+      const msgId = this.mensagensAtivas[index]?.id;
+      if (!msgId) { el.scrollTop = el.scrollHeight; return; }
+      // aguarda render
+      setTimeout(() => {
+        const msgEl = el.querySelector(`#msg-${msgId}`) as HTMLElement | null;
+        if (msgEl) {
+          const containerRect = el.getBoundingClientRect();
+          const msgRect = msgEl.getBoundingClientRect();
+          // Posiciona a primeira mensagem não lida perto do final do viewport,
+          // exigindo rolagem (ou clique no @) para ver as demais abaixo
+          const deltaBottom = msgRect.bottom - containerRect.bottom + 24;
+          const maxScrollForTop = el.scrollTop + (msgRect.top - containerRect.top) - 48;
+          el.scrollTop = Math.max(0, Math.min(el.scrollTop + deltaBottom, maxScrollForTop));
+          this.mostrarRolarAbaixo = el.scrollHeight - el.scrollTop - el.clientHeight > 120;
+        } else {
+          el.scrollTop = el.scrollHeight;
+        }
+      }, 80);
     });
   }
 
