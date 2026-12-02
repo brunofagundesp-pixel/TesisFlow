@@ -13,6 +13,7 @@ namespace TesisFlow.Modelo.Entidades
         public int Ordem { get; set; }
         public int ProjetoId { get; set; }
         public int? SprintId { get; set; }
+        public int? TarefaPaiId { get; set; }
         public int CriadorId { get; set; }
         public int? ColegioId { get; set; }
         public string? ColegioNome { get; set; }
@@ -25,6 +26,7 @@ namespace TesisFlow.Modelo.Entidades
 
         public Projeto Projeto { get; set; } = null!;
         public Sprint? Sprint { get; set; }
+        public Tarefa? TarefaPai { get; set; }
         public Usuario Criador { get; set; } = null!;
         public Categoria Categoria { get; set; } = null!;
         public ICollection<Comentario> Comentarios { get; set; } = new List<Comentario>();

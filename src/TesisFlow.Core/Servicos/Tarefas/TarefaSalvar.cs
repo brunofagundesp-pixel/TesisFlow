@@ -27,6 +27,16 @@ namespace TesisFlow.Core.Servicos.Tarefas
 
         public async Task<Tarefa> CriarAsync(TarefaSalvarDTO dto)
         {
+            if (dto.TarefaPaiId != null)
+            {
+                var pai = await _context.Tarefas
+                    .AsNoTracking()
+                    .FirstOrDefaultAsync(t => t.Id == dto.TarefaPaiId && t.Ativo)
+                    ?? throw new KeyNotFoundException("Tarefa principal não encontrada.");
+
+                dto.ProjetoId = pai.ProjetoId;
+            }
+
             var projeto = await _projetoRepositorio.ObterPorIdAsync(dto.ProjetoId)
                 ?? throw new KeyNotFoundException("Projeto não encontrado.");
 
@@ -45,6 +55,7 @@ namespace TesisFlow.Core.Servicos.Tarefas
                 Ordem = maiorOrdem + 1,
                 ProjetoId = dto.ProjetoId,
                 SprintId = dto.SprintId,
+                TarefaPaiId = dto.TarefaPaiId,
                 CriadorId = dto.CriadorId,
                 ColegioId = dto.ColegioId,
                 ColegioNome = dto.ColegioNome,
@@ -201,6 +212,44 @@ namespace TesisFlow.Core.Servicos.Tarefas
                 await _context.SaveChangesAsync();
             }
 
+            return tarefa;
+        }
+
+        public async Task<Tarefa> DuplicarAsync(int id, string titulo, int atorId)
+        {
+            var original = await _context.Tarefas
+                .AsNoTracking()
+                .Include(t => t.TarefaResponsaveis)
+                .FirstOrDefaultAsync(t => t.Id == id)
+                ?? throw new KeyNotFoundException("Tarefa não encontrada.");
+
+            var projeto = await _projetoRepositorio.ObterPorIdAsync(original.ProjetoId)
+                ?? throw new KeyNotFoundException("Projeto não encontrado.");
+
+            var tarefa = new Tarefa
+            {
+                Titulo = titulo.Trim(),
+                Chave = await GerarChaveSeguraAsync(projeto),
+                Descricao = null,
+                Status = original.Status,
+                Prioridade = original.Prioridade,
+                CategoriaId = original.CategoriaId,
+                Ordem = await _repositorio.ObterMaiorOrdemAsync(original.ProjetoId, original.Status) + 1,
+                ProjetoId = original.ProjetoId,
+                SprintId = original.SprintId,
+                TarefaPaiId = original.TarefaPaiId,
+                CriadorId = atorId > 0 ? atorId : original.CriadorId,
+                ColegioId = original.ColegioId,
+                ColegioNome = original.ColegioNome,
+                ContatoNome = original.ContatoNome,
+                ContatoId = original.ContatoId,
+                DataEntrega = original.DataEntrega
+            };
+
+            await _repositorio.AdicionarAsync(tarefa);
+
+            var responsavelIds = original.TarefaResponsaveis.Select(r => r.UsuarioId).ToList();
+            await SalvarResponsaveisAsync(tarefa.Id, responsavelIds, tarefa.CriadorId, registrarHistorico: false);
             return tarefa;
         }
 
@@ -515,6 +564,41 @@ namespace TesisFlow.Core.Servicos.Tarefas
 
             foreach (var tarefa in movimentacoes)
                 await NotificarMovimentacaoAsync(tarefa.Id, status, usuarioId);
+        }
+
+        public async Task AlterarDataEntregaEmMassaAsync(List<int> ids, DateTime? dataEntrega, int usuarioId)
+        {
+            var tarefas = new List<Tarefa>();
+            foreach (var id in ids.Distinct())
+            {
+                var t = await _context.Tarefas.FindAsync(id);
+                if (t != null) tarefas.Add(t);
+            }
+
+            var historicos = new List<HistoricoTarefa>();
+
+            foreach (var tarefa in tarefas)
+            {
+                if (tarefa.DataEntrega == dataEntrega) continue;
+
+                historicos.Add(new HistoricoTarefa
+                {
+                    TarefaId = tarefa.Id,
+                    Campo = "Data de entrega",
+                    ValorAntigo = FormatarData(tarefa.DataEntrega),
+                    ValorNovo = FormatarData(dataEntrega),
+                    UsuarioId = usuarioId
+                });
+
+                tarefa.DataEntrega = dataEntrega;
+                tarefa.LembreteNivel = 0;
+            }
+
+            if (historicos.Count > 0)
+                _context.HistoricoTarefas.AddRange(historicos);
+
+            if (tarefas.Count > 0)
+                await _context.SaveChangesAsync();
         }
 
         public async Task AlterarPrioridadeEmMassaAsync(List<int> ids, Modelo.Enums.PrioridadeTarefa prioridade, int usuarioId)

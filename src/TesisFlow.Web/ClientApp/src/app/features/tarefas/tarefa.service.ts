@@ -79,6 +79,18 @@ export class TarefaService {
     return this.api.put<void>('Tarefas/em-massa/prioridade', { ids, valor: prioridade, usuarioId });
   }
 
+  alterarDataEntregaEmMassa(ids: number[], dataEntrega: string | null, usuarioId?: number): Observable<void> {
+    return this.api.put<void>('Tarefas/em-massa/data-entrega', { ids, dataEntrega, usuarioId });
+  }
+
+  listarSubtarefas(id: number): Observable<Tarefa[]> {
+    return this.api.get<Tarefa[]>(`Tarefas/${id}/subtarefas`);
+  }
+
+  duplicar(id: number, titulo: string): Observable<Tarefa> {
+    return this.api.post<Tarefa>(`Tarefas/${id}/duplicar`, { titulo });
+  }
+
   excluirEmMassa(ids: number[]): Observable<void> {
     return this.api.post<void>('Tarefas/em-massa/excluir', { ids });
   }

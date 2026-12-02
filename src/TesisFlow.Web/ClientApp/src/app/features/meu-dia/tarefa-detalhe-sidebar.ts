@@ -29,6 +29,8 @@ import { toDateTimeLocal, toUtcIso } from '../../core/utils/date.util';
 import { baixarEventoIcs } from '../../core/utils/calendar.util';
 import { membrosEfetivos } from '../../core/utils/projeto.util';
 import { ReacaoPickerComponent } from '../../shared/reacao-picker';
+import { Router, RouterLink } from '@angular/router';
+import { SubtarefasTarefaComponent } from '../tarefas/subtarefas-tarefa';
 
 interface EventoHistorico {
   icon: string;
@@ -50,6 +52,8 @@ interface EventoHistorico {
     ColegioSelectComponent,
     AuthUrlPipe,
     ReacaoPickerComponent,
+    SubtarefasTarefaComponent,
+    RouterLink,
   ],
   templateUrl: './tarefa-detalhe-sidebar.html',
   styleUrl: './tarefa-detalhe-sidebar.scss',
@@ -132,7 +136,14 @@ export class TarefaDetalheSidebarComponent implements OnChanges, OnDestroy {
     private notificacaoService: NotificacaoService,
     private imagemService: ImagemService,
     private cdr: ChangeDetectorRef,
+    private router: Router,
   ) {}
+
+  abrirSubtarefa(tarefa: Tarefa): void {
+    if (!tarefa.chave) return;
+    this.fechar.emit();
+    this.router.navigate(['/tarefas', tarefa.chave]);
+  }
 
   ngOnChanges(changes: SimpleChanges): void {
     if (changes['tarefa'] && this.tarefa) {
@@ -770,9 +781,10 @@ export class TarefaDetalheSidebarComponent implements OnChanges, OnDestroy {
 
   uploadAnexo(event: Event) {
     const input = event.target as HTMLInputElement;
-    const file = input.files?.[0];
-    if (!file) return;
-    this.enviarArquivo(file);
+    const files = input.files;
+    if (!files) return;
+    for (let i = 0; i < files.length; i++) this.enviarArquivo(files[i]);
+    input.value = '';
   }
 
   excluirAnexo(id: number) {

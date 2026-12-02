@@ -235,6 +235,10 @@
                         <mat-icon>link</mat-icon>
                         Copiar link
                       </div>
+                      <div class="acao-dropdown-item" (click)="duplicarTarefa(tarefa); tarefaMenu = null">
+                        <mat-icon>content_copy</mat-icon>
+                        Duplicar
+                      </div>
                       <div class="acao-dropdown-item" (click)="excluirTarefa(tarefa.id); tarefaMenu = null">
                         <mat-icon>delete</mat-icon>
                         Excluir
@@ -253,6 +257,12 @@
                       </span>
                     }
                   </div>
+                  @if (tarefa.tarefaPaiId) {
+                    <span class="subtarefa-badge" [matTooltip]="'Subtarefa de ' + (tarefa.tarefaPaiChave || tarefa.tarefaPaiTitulo)">
+                      <mat-icon>subdirectory_arrow_right</mat-icon>
+                      Subtarefa de {{ tarefa.tarefaPaiChave || tarefa.tarefaPaiTitulo }}
+                    </span>
+                  }
                   @if (tarefa.criando) {
                     <div class="tarefa-criando-overlay">
                       <mat-spinner diameter="18" color="accent"></mat-spinner>
@@ -515,6 +525,12 @@
                   <mat-icon class="lista-tipo-icon" [style.color]="tarefa.categoriaCor">{{ tarefa.categoriaIcone }}</mat-icon>
                   <a class="lista-chave chave-link" [class.lista-chave--concluida]="isConcluida(tarefa)" [routerLink]="['/tarefas', tarefa.chave]">{{ tarefa.chave }}</a>
                   <span class="lista-titulo">{{ tarefa.titulo }}</span>
+                  @if (tarefa.tarefaPaiId) {
+                    <span class="subtarefa-badge" [matTooltip]="'Subtarefa de ' + (tarefa.tarefaPaiChave || tarefa.tarefaPaiTitulo)">
+                      <mat-icon>subdirectory_arrow_right</mat-icon>
+                      {{ tarefa.tarefaPaiChave || 'Subtarefa' }}
+                    </span>
+                  }
                 </div>
               </td>
               <td>
@@ -591,6 +607,10 @@
                       <mat-icon>link</mat-icon>
                       Copiar link
                     </div>
+                    <div class="acao-dropdown-item" (click)="duplicarTarefa(tarefa); tarefaMenu = null">
+                      <mat-icon>content_copy</mat-icon>
+                      Duplicar
+                    </div>
                     <div class="acao-dropdown-item" (click)="excluirTarefa(tarefa.id); tarefaMenu = null">
                       <mat-icon>delete</mat-icon>
                       Excluir
@@ -625,6 +645,10 @@
             <mat-icon>low_priority</mat-icon>
             Prioridade
           </button>
+          <button type="button" class="bulk-btn" (click)="abrirAcaoEmMassa('data')">
+            <mat-icon>event</mat-icon>
+            Data de entrega
+          </button>
           <button type="button" class="bulk-btn bulk-btn--danger" (click)="excluirSelecionadas()">
             <mat-icon>delete</mat-icon>
             Excluir
@@ -633,33 +657,38 @@
             <mat-icon>close</mat-icon>
           </button>
         } @else {
-          <span class="bulk-count">{{ acaoEmMassa === 'status' ? 'Mover para o status' : 'Definir prioridade' }}</span>
-          <mat-form-field appearance="fill" class="bulk-select">
-            <mat-select
-              [(ngModel)]="valorEmMassa"
-              placeholder="Selecione"
-              (openedChange)="valorEmMassaTocado = true">
-              @if (acaoEmMassa === 'status') {
-                @for (entry of statusEntries; track entry[0]) {
-                  <mat-option [value]="entry[0]">
-                    <mat-icon class="bulk-option-icon">{{ statusIcone(entry[0]) }}</mat-icon>
-                    {{ entry[1] }}
-                  </mat-option>
+          <span class="bulk-count">{{ acaoEmMassa === 'status' ? 'Mover para o status' : acaoEmMassa === 'prioridade' ? 'Definir prioridade' : 'Definir data de entrega' }}</span>
+          @if (acaoEmMassa === 'data') {
+            <input type="datetime-local" class="bulk-date" [(ngModel)]="valorEmMassaData" />
+            <button type="button" class="bulk-btn bulk-btn--salvar" [disabled]="!valorEmMassaData" (click)="salvarEmMassa()">Salvar</button>
+          } @else {
+            <mat-form-field appearance="fill" class="bulk-select">
+              <mat-select
+                [(ngModel)]="valorEmMassa"
+                placeholder="Selecione"
+                (openedChange)="valorEmMassaTocado = true">
+                @if (acaoEmMassa === 'status') {
+                  @for (entry of statusEntries; track entry[0]) {
+                    <mat-option [value]="entry[0]">
+                      <mat-icon class="bulk-option-icon">{{ statusIcone(entry[0]) }}</mat-icon>
+                      {{ entry[1] }}
+                    </mat-option>
+                  }
+                } @else {
+                  @for (entry of prioridadeEntries; track entry[0]) {
+                    <mat-option [value]="entry[0]">
+                      <mat-icon class="bulk-option-icon">{{ prioridadeIcone(entry[0]) }}</mat-icon>
+                      {{ entry[1] }}
+                    </mat-option>
+                  }
                 }
-              } @else {
-                @for (entry of prioridadeEntries; track entry[0]) {
-                  <mat-option [value]="entry[0]">
-                    <mat-icon class="bulk-option-icon">{{ prioridadeIcone(entry[0]) }}</mat-icon>
-                    {{ entry[1] }}
-                  </mat-option>
-                }
-              }
-            </mat-select>
-          </mat-form-field>
-          @if (valorEmMassa == null && valorEmMassaTocado) {
-            <span class="bulk-required">Campo obrigatório</span>
+              </mat-select>
+            </mat-form-field>
+            @if (valorEmMassa == null && valorEmMassaTocado) {
+              <span class="bulk-required">Campo obrigatório</span>
+            }
+            <button type="button" class="bulk-btn bulk-btn--salvar" [disabled]="valorEmMassa == null" (click)="salvarEmMassa()">Salvar</button>
           }
-          <button type="button" class="bulk-btn bulk-btn--salvar" [disabled]="valorEmMassa == null" (click)="salvarEmMassa()">Salvar</button>
           <button type="button" class="bulk-btn bulk-btn--ghost" (click)="fecharAcaoEmMassa()">Cancelar</button>
         }
       </div>

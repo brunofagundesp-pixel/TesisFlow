@@ -26,6 +26,12 @@
                   <div class="meu-dia-titulo-row">
                     <a class="meu-dia-chave chave-link" [routerLink]="['/tarefas', t.chave]" (click)="$event.stopPropagation()">{{ t.chave }}</a>
                     <span class="meu-dia-titulo">{{ t.titulo }}</span>
+                    @if (t.tarefaPaiId) {
+                      <span class="subtarefa-badge" [matTooltip]="'Subtarefa de ' + (t.tarefaPaiChave || t.tarefaPaiTitulo)">
+                        <mat-icon>subdirectory_arrow_right</mat-icon>
+                        {{ t.tarefaPaiChave || 'Subtarefa' }}
+                      </span>
+                    }
                   </div>
                   <span class="meu-dia-projeto projeto-nome">
                     @if (t.projetoIcone) {

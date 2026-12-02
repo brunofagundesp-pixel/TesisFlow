@@ -64,7 +64,7 @@
       </div>
       <div class="chart-grid" [class.pie-mode]="modoGrafico() === 'pie'">
         @for (grafico of graficos(); track grafico.key) {
-          <article class="chart-card">
+          <article class="chart-card" [class.chart-card--scroll]="grafico.key === 'schools' && grafico.items.length > 10">
             <h3><mat-icon>{{ grafico.icon }}</mat-icon>{{ grafico.title }}</h3>
             @if (grafico.items.length) {
               @if (modoGrafico() === 'pie') {

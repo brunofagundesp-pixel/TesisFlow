@@ -150,10 +150,41 @@ namespace TesisFlow.Api.Controllers
             return Ok();
         }
 
+        [HttpGet("{id}/subtarefas")]
+        public async Task<IActionResult> GetSubtarefas(int id)
+        {
+            var tarefas = await _consultar.ObterSubtarefasAsync(id, UsuarioAtual());
+            return Ok(tarefas);
+        }
+
+        [HttpPost("{id}/duplicar")]
+        public async Task<IActionResult> Duplicar(int id, [FromBody] TarefaDuplicarDTO dto)
+        {
+            if (string.IsNullOrWhiteSpace(dto.Titulo))
+                return BadRequest(new { mensagem = "Informe o título da tarefa." });
+
+            try
+            {
+                var tarefa = await _salvar.DuplicarAsync(id, dto.Titulo, UsuarioAtual());
+                return Ok(new { tarefa.Id, tarefa.Titulo, tarefa.Chave, tarefa.Status });
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return NotFound(new { mensagem = ex.Message });
+            }
+        }
+
         [HttpPut("em-massa/status")]
         public async Task<IActionResult> AlterarStatusEmMassa([FromBody] TarefaEmMassaDTO dto)
         {
             await _salvar.AlterarStatusEmMassaAsync(dto.Ids, (Modelo.Enums.StatusTarefa)dto.Valor, dto.UsuarioId ?? 0);
+            return Ok();
+        }
+
+        [HttpPut("em-massa/data-entrega")]
+        public async Task<IActionResult> AlterarDataEntregaEmMassa([FromBody] TarefaEmMassaDataEntregaDTO dto)
+        {
+            await _salvar.AlterarDataEntregaEmMassaAsync(dto.Ids, dto.DataEntrega, dto.UsuarioId ?? UsuarioAtual());
             return Ok();
         }
 

@@ -27,6 +27,7 @@ import { ClienteApiService } from '../features/clientes/cliente-api.service';
 import { Cliente } from '../features/clientes/clientes-data';
 import { ProjetoDialogComponent } from '../features/projetos/projeto-dialog';
 import { GlobalTaskDialogComponent } from '../shared/global-task-dialog';
+import { NovidadesDialogComponent } from '../shared/novidades-dialog';
 import { TarefaDetalheModalComponent } from '../features/projetos/tarefa-detalhe-modal';
 import { normalizarTexto } from '../core/utils/texto.util';
 import { ChatPanelComponent } from './chat-panel';
@@ -229,6 +230,7 @@ export class AppLayoutComponent implements OnInit, OnDestroy {
   ) {}
 
   ngOnInit() {
+    this.mostrarNovidadesSeNecessario();
     this.carregarProjetos();
     this.carregarColegios();
     this.notificacaoService.inicializar();
@@ -275,6 +277,17 @@ export class AppLayoutComponent implements OnInit, OnDestroy {
       debounceTime(150),
       distinctUntilChanged(),
     ).subscribe(valor => this.filtrarColegios((valor ?? '').trim()));
+  }
+
+  private mostrarNovidadesSeNecessario() {
+    const versao = '2026-12-02';
+    const chave = 'tesisflow_novidades_vistas';
+    try {
+      if (localStorage.getItem(chave) === versao) return;
+    } catch { return; }
+    setTimeout(() => {
+      this.dialog.open(NovidadesDialogComponent, { width: '560px', maxWidth: '95vw', data: { versao } });
+    }, 800);
   }
 
   ngOnDestroy() {
@@ -462,6 +475,7 @@ export class AppLayoutComponent implements OnInit, OnDestroy {
 
     dialogRef.afterClosed().subscribe(result => {
       if (result) {
+        result.status = StatusTarefa.Backlog;
         this.tarefaService.criar(result).subscribe({
           next: tarefa => {
             const estavaNoMeuDia = this.router.url.startsWith('/meu-dia');

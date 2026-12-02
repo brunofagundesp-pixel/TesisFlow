@@ -248,7 +248,7 @@ export class ChatService {
       })));
 
       for (const c of contatos) {
-        if (c.naoLidas > 0 || c.ultimaMensagem) {
+        if (c.naoLidas > 0) {
           this.carregarMensagens(c.usuarioId);
         }
       }
@@ -278,8 +278,21 @@ export class ChatService {
       .withUrl(`/hubs/chat?userId=${userId}`, {
         accessTokenFactory: () => obterToken() ?? '',
       })
-      .withAutomaticReconnect()
+      .withAutomaticReconnect([0, 1000, 2000, 5000, 10000])
       .build();
+
+    // Garante reconexão mesmo após queda permanente
+    this.hubConnection.onclose(async () => {
+      for (let i = 0; i < 5; i++) {
+        try {
+          await new Promise(r => setTimeout(r, 3000));
+          await this.hubConnection?.start();
+          break;
+        } catch {
+          // tenta novamente
+        }
+      }
+    });
 
     this.hubConnection.on('ReceberMensagem', (msg: any) => {
       msg.data = dataDe(msg);

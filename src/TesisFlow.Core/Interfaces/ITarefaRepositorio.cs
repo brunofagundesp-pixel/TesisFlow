@@ -14,6 +14,7 @@ namespace TesisFlow.Core.Interfaces
         Task<IEnumerable<Tarefa>> ObterPorSprintAsync(int sprintId, int usuarioId);
         Task<IEnumerable<Tarefa>> ObterPorResponsavelAsync(int usuarioId);
         Task<IEnumerable<Tarefa>> ObterPorMeuDiaAsync(int usuarioId);
+        Task<IEnumerable<Tarefa>> ObterSubtarefasAsync(int tarefaPaiId, int usuarioId);
         Task<Tarefa> AdicionarAsync(Tarefa tarefa);
         Task<Tarefa> AtualizarAsync(Tarefa tarefa);
         Task ExcluirAsync(int id);

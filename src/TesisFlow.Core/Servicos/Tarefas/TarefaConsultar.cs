@@ -59,6 +59,12 @@ namespace TesisFlow.Core.Servicos.Tarefas
             return tarefas.Select(MapToDTO);
         }
 
+        public async Task<IEnumerable<TarefaDTO>> ObterSubtarefasAsync(int tarefaPaiId, int usuarioId)
+        {
+            var tarefas = await _repositorio.ObterSubtarefasAsync(tarefaPaiId, usuarioId);
+            return tarefas.Select(MapToDTO);
+        }
+
         public async Task<IEnumerable<TarefaDTO>> ListarLixeiraAsync(int usuarioId)
         {
             var tarefas = await _repositorio.ListarLixeiraAsync(usuarioId);
@@ -90,6 +96,9 @@ namespace TesisFlow.Core.Servicos.Tarefas
             ProjetoCor = t.Projeto?.Cor,
             SprintId = t.SprintId,
             SprintNome = t.Sprint?.Nome,
+            TarefaPaiId = t.TarefaPaiId,
+            TarefaPaiChave = t.TarefaPai?.Chave,
+            TarefaPaiTitulo = t.TarefaPai?.Titulo,
             Responsaveis = t.TarefaResponsaveis
                 .Select(tr => new ResponsavelDTO { Id = tr.UsuarioId, Nome = tr.Usuario.Nome, Foto = tr.Usuario.Foto })
                 .ToList(),

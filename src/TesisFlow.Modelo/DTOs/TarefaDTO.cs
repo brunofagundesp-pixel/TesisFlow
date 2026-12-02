@@ -28,6 +28,9 @@ namespace TesisFlow.Modelo.DTOs
         public string? ProjetoCor { get; set; }
         public int? SprintId { get; set; }
         public string? SprintNome { get; set; }
+        public int? TarefaPaiId { get; set; }
+        public string? TarefaPaiChave { get; set; }
+        public string? TarefaPaiTitulo { get; set; }
         public List<ResponsavelDTO> Responsaveis { get; set; } = new();
         public int CriadorId { get; set; }
         public string CriadorNome { get; set; } = string.Empty;
@@ -51,6 +54,7 @@ namespace TesisFlow.Modelo.DTOs
         public int Tipo { get; set; } = 1;
         public int ProjetoId { get; set; }
         public int? SprintId { get; set; }
+        public int? TarefaPaiId { get; set; }
         public List<int> ResponsavelIds { get; set; } = new();
         public int CriadorId { get; set; }
         public int? AtorId { get; set; }
@@ -80,6 +84,8 @@ namespace TesisFlow.Modelo.DTOs
         public string ProjetoNome { get; set; } = string.Empty;
         public string? ProjetoIcone { get; set; }
         public string? ProjetoCor { get; set; }
+        public int? TarefaPaiId { get; set; }
+        public string? TarefaPaiChave { get; set; }
         public DateTime? DataEntrega { get; set; }
         public DateTime DataCriacao { get; set; }
         public int? ColegioId { get; set; }
@@ -107,5 +113,17 @@ namespace TesisFlow.Modelo.DTOs
     public class TarefaExcluirEmMassaDTO
     {
         public List<int> Ids { get; set; } = new();
+    }
+
+    public class TarefaEmMassaDataEntregaDTO
+    {
+        public List<int> Ids { get; set; } = new();
+        public DateTime? DataEntrega { get; set; }
+        public int? UsuarioId { get; set; }
+    }
+
+    public class TarefaDuplicarDTO
+    {
+        public string Titulo { get; set; } = string.Empty;
     }
 }

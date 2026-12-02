@@ -53,6 +53,10 @@ export class CrmListComponent implements OnInit {
 
   aba = signal<'atendimentos' | 'retornos' | 'pipeline'>('atendimentos');
 
+  tiposOpcoes = signal<{ id: number; nome: string }[]>([]);
+  canaisOpcoes = signal<{ id: number; nome: string }[]>([]);
+  resultadosOpcoes = signal<{ id: number; nome: string }[]>([]);
+
   atendimentos = signal<AtendimentoCrm[]>([]);
   total = signal(0);
   carregando = signal(true);
@@ -78,6 +82,9 @@ export class CrmListComponent implements OnInit {
     this.carregar();
     this.carregarRetornos();
     this.carregarResumo();
+    this.crmService.listarOpcoesCrm('TipoInteracao').subscribe({ next: (o) => this.tiposOpcoes.set(o), error: () => {} });
+    this.crmService.listarOpcoesCrm('Canal').subscribe({ next: (o) => this.canaisOpcoes.set(o), error: () => {} });
+    this.crmService.listarOpcoesCrm('ResultadoContato').subscribe({ next: (o) => this.resultadosOpcoes.set(o), error: () => {} });
   }
 
   carregar(): void {
@@ -436,11 +443,13 @@ export class CrmListComponent implements OnInit {
   }
 
   resultadoLabel(r: number | null): string {
-    return resultadoLabel(r);
+    if (r == null) return '-';
+    return this.resultadosOpcoes().find(o => o.id === r)?.nome || resultadoLabel(r);
   }
 
   tipoLabel(t: number | null): string {
-    return tipoInteracaoLabel(t);
+    if (t == null) return '-';
+    return this.tiposOpcoes().find(o => o.id === t)?.nome || tipoInteracaoLabel(t);
   }
 
   etapaLabel(e: number): string {

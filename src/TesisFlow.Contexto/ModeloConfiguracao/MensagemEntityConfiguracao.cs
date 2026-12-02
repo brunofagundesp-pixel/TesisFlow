@@ -46,6 +46,9 @@ namespace TesisFlow.Contexto.ModeloConfiguracao
 
             builder.HasIndex(m => m.DestinatarioId);
             builder.HasIndex(m => new { m.DestinatarioId, m.DataCriacao });
+            builder.HasIndex(m => m.RemetenteId);
+            builder.HasIndex(m => new { m.RemetenteId, m.DataCriacao });
+            builder.HasIndex(m => new { m.RemetenteId, m.DestinatarioId, m.DataCriacao });
             builder.HasIndex(m => m.GrupoId);
             builder.HasIndex(m => new { m.GrupoId, m.DataCriacao });
             builder.HasIndex(m => m.MensagemRespondidaId);

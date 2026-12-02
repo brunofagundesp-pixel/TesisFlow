@@ -35,6 +35,8 @@ namespace TesisFlow.Contexto.Contextos
         public DbSet<Contato> Contatos { get; set; } = null!;
         public DbSet<EscolaCrm> EscolasCrm { get; set; } = null!;
         public DbSet<EscolaCrmHistorico> EscolasCrmHistorico { get; set; } = null!;
+        public DbSet<AtendimentoAnexo> AtendimentoAnexos { get; set; } = null!;
+        public DbSet<CrmOpcao> CrmOpcoes { get; set; } = null!;
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -61,6 +63,8 @@ namespace TesisFlow.Contexto.Contextos
             modelBuilder.ApplyConfiguration(new ContatoEntityConfiguracao());
             modelBuilder.ApplyConfiguration(new EscolaCrmEntityConfiguracao());
             modelBuilder.ApplyConfiguration(new EscolaCrmHistoricoEntityConfiguracao());
+            modelBuilder.ApplyConfiguration(new AtendimentoAnexoEntityConfiguracao());
+            modelBuilder.ApplyConfiguration(new CrmOpcaoEntityConfiguracao());
         }
 
         public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)

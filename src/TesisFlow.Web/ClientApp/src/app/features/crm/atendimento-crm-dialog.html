@@ -1,19 +1,34 @@
 <h2 mat-dialog-title>{{ tituloDialog }}</h2>
 <mat-dialog-content class="crm-dialog-content">
-  <div class="crm-field">
-    <label class="crm-label">Escola</label>
-    @if (escolaFixa) {
+  @if (escolaFixa) {
+    <div class="crm-field">
+      <label class="crm-label">Escola</label>
       <div class="crm-escola-fixa">
         <mat-icon>business</mat-icon>
         <span>{{ colegioNome || 'Escola' }}</span>
       </div>
+    </div>
     } @else {
+      <div class="crm-field">
+        <label class="crm-label">Status da escola</label>
+        <mat-form-field appearance="outline" class="crm-select">
+          <mat-select [(ngModel)]="situacaoFiltro" (selectionChange)="onSituacaoChange()">
+            <mat-option value="">Ativos (padrão)</mat-option>
+            <mat-option value="Todos">Todos</mat-option>
+            @for (s of situacoes; track s) {
+              <mat-option [value]="s">{{ s }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+      </div>
+      <div class="crm-field">
+        <label class="crm-label">Escola</label>
       <div class="escola-selector">
         @if (colegioId) {
           <div class="crm-escola-chip">
             <span class="crm-escola-chip-avatar">{{ colegioNome.charAt(0) }}</span>
             <span class="crm-escola-chip-nome">{{ colegioNome }}</span>
-            <button type="button" class="crm-escola-clear" (click)="colegioId = 0; colegioNome = ''; escolaBusca = ''">
+            <button type="button" class="crm-escola-clear" (click)="colegioId = 0; colegioNome = ''; escolaBusca = ''; escolasBusca = []">
               <mat-icon>close</mat-icon>
             </button>
           </div>
@@ -25,7 +40,7 @@
               placeholder="Buscar escola..."
               [(ngModel)]="escolaBusca"
               (focus)="mostrarEscolas = true"
-              (input)="mostrarEscolas = true"
+              (input)="mostrarEscolas = true; onEscolaBuscaChange()"
             />
           </div>
         }
@@ -38,14 +53,16 @@
                 <span class="crm-escola-cidade">{{ c.cidade }}/{{ c.estado }}</span>
               </div>
             }
-            @if (escolasFiltradas.length === 0) {
+            @if (buscandoEscolas) {
+              <div class="crm-escola-vazio">Buscando...</div>
+            } @else if (escolasFiltradas.length === 0) {
               <div class="crm-escola-vazio">Nenhuma escola encontrada</div>
             }
           </div>
         }
       </div>
+      </div>
     }
-  </div>
 
   <div class="crm-field">
     <label class="crm-label">Título</label>
@@ -56,21 +73,33 @@
     <div class="crm-field">
       <label class="crm-label">Tipo de interação</label>
       <mat-form-field appearance="outline" class="crm-select">
-        <mat-select [(ngModel)]="tipoInteracao">
-          @for (opt of tipoOptions; track opt.value) {
-            <mat-option [value]="opt.value">{{ opt.label }}</mat-option>
+        <input type="text" matInput [value]="tipoTerm" (input)="onTipoInput($any($event.target).value)" [matAutocomplete]="autoTipo" placeholder="Buscar ou criar..." />
+        <mat-autocomplete #autoTipo="matAutocomplete" (optionSelected)="onTipoSelecionar($event.option.value)">
+          @for (o of tiposFiltrados; track o.id) {
+            <mat-option [value]="o">{{ o.nome }}</mat-option>
           }
-        </mat-select>
+          @if (tipoTerm.trim() && !tiposFiltrados.some(o => o.nome.toLowerCase().trim() === tipoTerm.toLowerCase().trim())) {
+            <mat-option (click)="criarTipo()" [value]="null">
+              {{ criandoTipo ? 'Criando...' : 'Criar "' + tipoTerm + '"' }}
+            </mat-option>
+          }
+        </mat-autocomplete>
       </mat-form-field>
     </div>
     <div class="crm-field">
       <label class="crm-label">Canal</label>
       <mat-form-field appearance="outline" class="crm-select">
-        <mat-select [(ngModel)]="canal">
-          @for (opt of canalOptions; track opt.value) {
-            <mat-option [value]="opt.value">{{ opt.label }}</mat-option>
+        <input type="text" matInput [value]="canalTerm" (input)="onCanalInput($any($event.target).value)" [matAutocomplete]="autoCanal" placeholder="Buscar ou criar..." />
+        <mat-autocomplete #autoCanal="matAutocomplete" (optionSelected)="onCanalSelecionar($event.option.value)">
+          @for (o of canaisFiltrados; track o.id) {
+            <mat-option [value]="o">{{ o.nome }}</mat-option>
           }
-        </mat-select>
+          @if (canalTerm.trim() && !canaisFiltrados.some(o => o.nome.toLowerCase().trim() === canalTerm.toLowerCase().trim())) {
+            <mat-option (click)="criarCanal()" [value]="null">
+              {{ criandoCanal ? 'Criando...' : 'Criar "' + canalTerm + '"' }}
+            </mat-option>
+          }
+        </mat-autocomplete>
       </mat-form-field>
     </div>
   </div>
@@ -106,25 +135,71 @@
   <div class="crm-field">
     <label class="crm-label">Resultado do contato</label>
     <mat-form-field appearance="outline" class="crm-select">
-      <mat-select [(ngModel)]="resultado">
-        @for (opt of resultadoOptions; track opt.value) {
-          <mat-option [value]="opt.value">{{ opt.label }}</mat-option>
+      <input type="text" matInput [value]="resultadoTerm" (input)="onResultadoInput($any($event.target).value)" [matAutocomplete]="autoResultado" placeholder="Buscar ou criar..." />
+      <mat-autocomplete #autoResultado="matAutocomplete" (optionSelected)="onResultadoSelecionar($event.option.value)">
+        @for (o of resultadosFiltrados; track o.id) {
+          <mat-option [value]="o">{{ o.nome }}</mat-option>
         }
-      </mat-select>
+        @if (resultadoTerm.trim() && !resultadosFiltrados.some(o => o.nome.toLowerCase().trim() === resultadoTerm.toLowerCase().trim())) {
+          <mat-option (click)="criarResultado()" [value]="null">
+            {{ criandoResultado ? 'Criando...' : 'Criar "' + resultadoTerm + '"' }}
+          </mat-option>
+        }
+      </mat-autocomplete>
     </mat-form-field>
   </div>
 
   <div class="crm-field">
     <label class="crm-label">Observações</label>
-    <textarea
-      class="crm-input crm-textarea"
-      rows="4"
-      placeholder="O que foi conversado, informações importantes..."
-      [(ngModel)]="descricao"
-      cdkTextareaAutosize
-      cdkAutosizeMinRows="3"
-      cdkAutosizeMaxRows="10"
-    ></textarea>
+    <div class="editor-container">
+      <div class="editor-toolbar">
+        <input #imagemInput type="file" accept="image/*" hidden (change)="onImagemSelecionada($event)">
+        <button type="button" class="toolbar-btn" (mousedown)="$event.preventDefault(); format('bold')" title="Negrito"><b>B</b></button>
+        <button type="button" class="toolbar-btn" (mousedown)="$event.preventDefault(); format('italic')" title="Italico"><i>I</i></button>
+        <button type="button" class="toolbar-btn" (mousedown)="$event.preventDefault(); format('underline')" title="Sublinhado"><u>U</u></button>
+        <button type="button" class="toolbar-btn" (mousedown)="$event.preventDefault(); format('insertUnorderedList')" title="Lista">&bull;</button>
+        <button type="button" class="toolbar-btn" (mousedown)="$event.preventDefault(); inserirLink()" title="Link">🔗</button>
+        <button type="button" class="toolbar-btn" title="Inserir imagem" [disabled]="inserindoImagem" (mousedown)="$event.preventDefault(); imagemInput.click()">
+          <mat-icon>image</mat-icon>
+        </button>
+      </div>
+      <div
+        #descricaoEditor
+        class="editor-content"
+        contenteditable="true"
+        placeholder="O que foi conversado, informações importantes..."
+        (keyup)="salvarSelecaoEditor()"
+        (mouseup)="salvarSelecaoEditor()"
+        (paste)="onDescricaoPaste($event)"
+        (click)="onEditorClick($event)"
+      ></div>
+    </div>
+  </div>
+
+  <div class="crm-field">
+    <label class="crm-label">Anexos</label>
+    <input #arquivoInput type="file" multiple hidden (change)="onArquivoSelecionado($event)">
+    <button type="button" class="crm-primary-btn" (click)="arquivoInput.click()">Adicionar arquivos</button>
+    @if (arquivosSelecionados.length) {
+      <div class="crm-anexos-lista">
+        @for (f of arquivosSelecionados; track $index) {
+          <div class="crm-anexo-item">
+            <span>{{ f.name }}</span>
+            <button type="button" (click)="removerArquivo($index)"><mat-icon>close</mat-icon></button>
+          </div>
+        }
+      </div>
+    }
+    @if (anexosExistentes.length) {
+      <div class="crm-anexos-lista">
+        @for (a of anexosExistentes; track a.id) {
+          <div class="crm-anexo-item">
+            <a [href]="(apiUrl + '/AtendimentoAnexos/download/' + a.id) | authUrl" target="_blank">{{ a.nomeArquivo }}</a>
+            <button type="button" (click)="excluirAnexoExistente(a.id)"><mat-icon>delete</mat-icon></button>
+          </div>
+        }
+      </div>
+    }
   </div>
 
   <div class="crm-proximo">

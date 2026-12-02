@@ -91,6 +91,9 @@ export interface Tarefa {
   projetoCor?: string | null;
   sprintId?: number;
   sprintNome?: string;
+  tarefaPaiId?: number | null;
+  tarefaPaiChave?: string | null;
+  tarefaPaiTitulo?: string | null;
   responsaveis: TarefaResponsavel[];
   criadorId: number;
   criadorNome: string;
@@ -114,6 +117,7 @@ export interface TarefaSave {
   tipo: number;
   projetoId: number;
   sprintId?: number;
+  tarefaPaiId?: number | null;
   responsavelIds: number[];
   criadorId: number;
   atorId?: number;

@@ -19,7 +19,27 @@ interface CallState {
 }
 
 const ICE_SERVERS: RTCConfiguration = {
-  iceServers: [{ urls: 'stun:stun.l.google.com:19302' }],
+  iceServers: [
+    { urls: 'stun:stun.l.google.com:19302' },
+    { urls: 'stun:stun1.l.google.com:19302' },
+    // TURN público (fallback para NAT simétrico / redes diferentes)
+    {
+      urls: 'turn:openrelay.metered.ca:80',
+      username: 'openrelayproject',
+      credential: 'openrelayproject',
+    },
+    {
+      urls: 'turn:openrelay.metered.ca:443',
+      username: 'openrelayproject',
+      credential: 'openrelayproject',
+    },
+    {
+      urls: 'turn:openrelay.metered.ca:443?transport=tcp',
+      username: 'openrelayproject',
+      credential: 'openrelayproject',
+    },
+  ],
+  iceCandidatePoolSize: 10,
 };
 
 @Injectable({ providedIn: 'root' })
@@ -147,6 +167,15 @@ export class CallService {
       this.limparChamada();
     });
 
+    this.hubConnection.onclose(async () => {
+      for (let i = 0; i < 5; i++) {
+        try {
+          await new Promise(r => setTimeout(r, 3000));
+          await this.hubConnection?.start();
+          break;
+        } catch { /* tenta novamente */ }
+      }
+    });
     this.hubConnection.start().catch(err => console.warn('Call SignalR erro:', err));
   }
 
@@ -290,7 +319,14 @@ export class CallService {
     if (this.screenStream) return;
 
     try {
-      this.screenStream = await navigator.mediaDevices.getDisplayMedia({ video: true });
+      this.screenStream = await navigator.mediaDevices.getDisplayMedia({
+        video: {
+          width: { ideal: 1280, max: 1920 },
+          height: { ideal: 720, max: 1080 },
+          frameRate: { ideal: 15, max: 30 },
+        },
+        audio: false,
+      });
     } catch {
       this.screenStream = null;
       return;
@@ -305,7 +341,14 @@ export class CallService {
     videoTrack.onended = () => this.pararCompartilhamento();
 
     for (const pc of this.peerConnections.values()) {
-      pc.addTrack(videoTrack, this.screenStream);
+      const sender = pc.addTrack(videoTrack, this.screenStream!);
+      try {
+        const params = sender.getParameters();
+        if (!params.encodings || params.encodings.length === 0) params.encodings = [{}];
+        params.encodings[0].maxBitrate = 1_500_000;
+        params.encodings[0].maxFramerate = 15;
+        await sender.setParameters(params);
+      } catch { /* ignora */ }
     }
 
     this.screenPreview.set(this.screenStream);

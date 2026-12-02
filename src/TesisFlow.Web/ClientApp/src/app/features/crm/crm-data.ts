@@ -58,30 +58,30 @@ export const STATUS_ATENDIMENTO_OPTIONS = [
 ];
 
 export const TIPO_INTERACAO_OPTIONS = [
-  { value: 0, label: 'Primeiro contato' },
-  { value: 1, label: 'Retorno' },
-  { value: 2, label: 'Ligação' },
-  { value: 3, label: 'Apresentação' },
-  { value: 4, label: 'Envio de proposta' },
-  { value: 5, label: 'Negociação' },
-  { value: 6, label: 'Outro' },
+  { value: 1, label: 'Primeiro contato' },
+  { value: 2, label: 'Retorno' },
+  { value: 3, label: 'Ligação' },
+  { value: 4, label: 'Apresentação' },
+  { value: 5, label: 'Envio de proposta' },
+  { value: 6, label: 'Negociação' },
+  { value: 7, label: 'Outro' },
 ];
 
 export const CANAL_OPTIONS = [
-  { value: 0, label: 'WhatsApp' },
-  { value: 1, label: 'Telefone' },
-  { value: 2, label: 'E-mail' },
-  { value: 3, label: 'Presencial' },
-  { value: 4, label: 'Outro' },
+  { value: 8, label: 'WhatsApp' },
+  { value: 9, label: 'Telefone' },
+  { value: 10, label: 'E-mail' },
+  { value: 11, label: 'Presencial' },
+  { value: 12, label: 'Outro' },
 ];
 
 export const RESULTADO_OPTIONS = [
-  { value: 0, label: 'Sem resposta' },
-  { value: 1, label: 'Demonstrou interesse' },
-  { value: 2, label: 'Solicitou retorno' },
-  { value: 3, label: 'Reunião agendada' },
-  { value: 4, label: 'Não tem interesse' },
-  { value: 5, label: 'Outro' },
+  { value: 13, label: 'Sem resposta' },
+  { value: 14, label: 'Demonstrou interesse' },
+  { value: 15, label: 'Solicitou retorno' },
+  { value: 16, label: 'Reunião agendada' },
+  { value: 17, label: 'Não tem interesse' },
+  { value: 18, label: 'Outro' },
 ];
 
 export function statusAtendimentoLabel(status: number): string {

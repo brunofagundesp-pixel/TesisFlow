@@ -17,6 +17,13 @@
         </a>
         <span class="breadcrumb-sep">/</span>
         <span class="breadcrumb-current">{{ tarefa.chave }}</span>
+        @if (tarefa.tarefaPaiId) {
+          <span class="breadcrumb-sep">·</span>
+          <a class="subtarefa-pai-badge" [routerLink]="['/tarefas', tarefa.tarefaPaiChave]" matTooltip="Tarefa principal">
+            <mat-icon>subdirectory_arrow_right</mat-icon>
+            Subtarefa de {{ tarefa.tarefaPaiChave || tarefa.tarefaPaiTitulo }}
+          </a>
+        }
       </div>
       <div class="header-actions">
         <button mat-stroked-button (click)="salvar()" [disabled]="form.invalid">Salvar</button>
@@ -64,8 +71,10 @@
               <div class="anexo-dropzone" [class.anexo-dropzone--active]="dragOver" (click)="fileInput.click()" (dragover)="onDragOver($event)" (dragleave)="onDragLeave($event)" (drop)="onDrop($event)"><mat-icon class="dropzone-icon">cloud_upload</mat-icon><span class="dropzone-text">Arraste arquivos ou clique para anexar</span></div>
             }
           </div>
-          <div class="anexo-upload"><input #fileInput type="file" (change)="uploadAnexo($event)" style="display:none"/><button mat-stroked-button (click)="fileInput.click()" [disabled]="enviandoAnexo"><mat-icon>upload</mat-icon>@if(enviandoAnexo){Enviando...}@else{Anexar arquivo}</button></div>
+          <div class="anexo-upload"><input #fileInput type="file" multiple (change)="uploadAnexo($event)" style="display:none"/><button mat-stroked-button (click)="fileInput.click()" [disabled]="enviandoAnexo"><mat-icon>upload</mat-icon>@if(enviandoAnexo){Enviando...}@else{Anexar arquivo(s)}</button></div>
         </mat-expansion-panel>
+
+        <app-subtarefas-tarefa [tarefa]="tarefa" (abrir)="abrirSubtarefa($event)"></app-subtarefas-tarefa>
 
         <mat-expansion-panel [expanded]="true" class="atividade-panel" togglePosition="before">
           <mat-expansion-panel-header><mat-panel-title>Atividade</mat-panel-title></mat-expansion-panel-header>

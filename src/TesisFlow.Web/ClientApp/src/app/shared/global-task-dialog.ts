@@ -64,17 +64,20 @@ export class GlobalTaskDialogComponent {
     private quadroService: QuadroConfiguracaoService,
     private imagemService: ImagemService,
     public auth: AuthService,
-    @Inject(MAT_DIALOG_DATA) public data: { criadorId: number; projetoId?: number; status?: StatusTarefa; projeto?: Projeto; colunas?: QuadroConfiguracao[]; colegio?: ColegioRef | null },
+    @Inject(MAT_DIALOG_DATA) public data: { criadorId: number; projetoId?: number; status?: StatusTarefa; projeto?: Projeto; colunas?: QuadroConfiguracao[]; colegio?: ColegioRef | null; contatoNome?: string | null; responsavelIds?: number[] },
   ) {
+    const responsaveisIniciais = (this.data.responsavelIds && this.data.responsavelIds.length)
+      ? this.data.responsavelIds
+      : [this.data.criadorId];
     this.form = this.fb.group({
       projetoId: [this.data.projetoId ?? null, Validators.required],
       titulo: ['', [Validators.required, Validators.maxLength(300)]],
       descricao: ['', Validators.maxLength(5000)],
       prioridade: [PrioridadeTarefa.Media, Validators.required],
       tipo: [1, Validators.required],
-      responsavelIds: [[this.data.criadorId]],
+      responsavelIds: [responsaveisIniciais],
       colegio: [this.data.colegio ?? null],
-      contatoNome: [''],
+      contatoNome: [this.data.contatoNome ?? ''],
       dataEntrega: [this.dataEntregaPadrao()],
     });
 
@@ -82,6 +85,9 @@ export class GlobalTaskDialogComponent {
       if (this.data.projeto) {
         this.projetos = [this.data.projeto];
         this.membros = this.montarMembros(this.data.projeto);
+        if (this.data.responsavelIds && this.data.responsavelIds.length) {
+          this.form.patchValue({ responsavelIds: this.data.responsavelIds });
+        }
       }
       if (this.data.colunas) {
         this.colunas = this.data.colunas;

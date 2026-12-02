@@ -96,6 +96,12 @@
                       <mat-icon class="mini-tipo-icon" [style.color]="t.categoriaCor">{{ t.categoriaIcone }}</mat-icon>
                       <a class="mini-chave chave-link" [routerLink]="['/tarefas', t.chave]">{{ t.chave }}</a>
                       <span class="mini-titulo">{{ t.titulo }}</span>
+                      @if (t.tarefaPaiId) {
+                        <span class="subtarefa-badge" [matTooltip]="'Subtarefa de ' + (t.tarefaPaiChave || t.tarefaPaiTitulo)">
+                          <mat-icon>subdirectory_arrow_right</mat-icon>
+                          {{ t.tarefaPaiChave || 'Subtarefa' }}
+                        </span>
+                      }
                       @if (souResponsavel(t)) {
                         <button class="mini-meu-dia" [class.mini-meu-dia--ativo]="temMeuDia(t)" [matTooltip]="temMeuDia(t) ? 'Remover do Meu dia' : 'Adicionar ao Meu dia'" (click)="$event.stopPropagation(); alternarMeuDia(t)">
                           <mat-icon>{{ temMeuDia(t) ? 'wb_sunny' : 'light_mode' }}</mat-icon>
@@ -138,6 +144,12 @@
               <div class="meu-dia-card" (click)="abrirTarefa(t)">
                 <div class="meu-dia-info">
                   <span class="meu-dia-titulo">{{ t.titulo }}</span>
+                  @if (t.tarefaPaiId) {
+                    <span class="subtarefa-badge" [matTooltip]="'Subtarefa de ' + (t.tarefaPaiChave || t.tarefaPaiTitulo)">
+                      <mat-icon>subdirectory_arrow_right</mat-icon>
+                      {{ t.tarefaPaiChave || 'Subtarefa' }}
+                    </span>
+                  }
                   <span class="meu-dia-projeto projeto-nome">
                     @if (t.projetoIcone) {
                       <mat-icon [style.color]="t.projetoCor || null">{{ t.projetoIcone }}</mat-icon>

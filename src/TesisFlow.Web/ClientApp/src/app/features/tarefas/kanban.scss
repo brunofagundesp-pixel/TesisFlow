@@ -1022,6 +1022,26 @@ tr:hover .lista-menu-btn { opacity: 1; }
   padding: 0 0.5rem !important;
 }
 
+.subtarefa-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  max-width: 100%;
+  margin-top: 2px;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--tf-primary-light);
+  color: var(--tf-primary);
+  font-size: 0.68rem;
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+
+  mat-icon { font-size: 0.8rem; width: 0.8rem; height: 0.8rem; }
+}
+
 .bulk-check {
   display: inline-block;
   width: 16px;
@@ -1133,6 +1153,21 @@ tr:hover .lista-menu-btn { opacity: 1; }
   ::ng-deep .mat-mdc-select-arrow-wrapper { opacity: 0; transition: opacity 0.15s; }
   &:hover ::ng-deep .mat-mdc-select-arrow-wrapper,
   &:focus-within ::ng-deep .mat-mdc-select-arrow-wrapper { opacity: 1; }
+}
+
+.bulk-date {
+  height: 34px;
+  padding: 0 0.6rem;
+  border: 1px solid var(--tf-bulk-border);
+  border-radius: 8px;
+  background: var(--tf-bulk-soft);
+  color: var(--tf-bulk-text);
+  font-family: inherit;
+  font-size: 0.82rem;
+  outline: none;
+  transition: box-shadow 0.15s;
+
+  &:focus { box-shadow: 0 0 0 1.5px var(--tf-primary); }
 }
 
 .bulk-option-icon {

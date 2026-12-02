@@ -98,7 +98,7 @@ namespace TesisFlow.Api.Controllers
         }
 
         [HttpGet("download/{id}")]
-        public async Task<IActionResult> Download(int id)
+        public async Task<IActionResult> Download(int id, [FromQuery] bool download = false)
         {
             var anexo = await _context.Anexos.FindAsync(id);
             if (anexo == null) return NotFound();
@@ -110,6 +110,8 @@ namespace TesisFlow.Api.Controllers
             var caminho = Path.Combine(uploadsDir, anexo.Caminho);
 
             if (!System.IO.File.Exists(caminho)) return NotFound();
+            bool preview = !download && (anexo.Tipo.StartsWith("image/", StringComparison.OrdinalIgnoreCase) || anexo.Tipo.Equals("application/pdf", StringComparison.OrdinalIgnoreCase));
+            if (preview) return PhysicalFile(caminho, anexo.Tipo);
             return PhysicalFile(caminho, anexo.Tipo, anexo.NomeArquivo);
         }
 

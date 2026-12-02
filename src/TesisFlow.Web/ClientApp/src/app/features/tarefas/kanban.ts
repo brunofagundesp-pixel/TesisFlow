@@ -26,6 +26,7 @@ import { TarefaService } from './tarefa.service';
 import { GlobalTaskDialogComponent } from '../../shared/global-task-dialog';
 import { DefinirHorarioDialogComponent } from '../../shared/definir-horario-dialog';
 import { TarefaDetalheModalComponent } from '../projetos/tarefa-detalhe-modal';
+import { DuplicarTarefaDialogComponent } from './duplicar-tarefa-dialog';
 import { ProjetoMembroDialogComponent } from '../projetos/projeto-membro-dialog';
 import { ConfirmDialogComponent } from '../../shared/confirm-dialog';
 import { AuthService } from '../../core/services/auth.service';
@@ -125,8 +126,9 @@ export class KanbanComponent implements OnInit, OnDestroy {
   direcaoOrdenacao: 'asc' | 'desc' = 'asc';
 
   selecionadas = new Set<number>();
-  acaoEmMassa: 'status' | 'prioridade' | null = null;
+  acaoEmMassa: 'status' | 'prioridade' | 'data' | null = null;
   valorEmMassa: number | null = null;
+  valorEmMassaData: string | null = null;
   valorEmMassaTocado = false;
 
   filtroStatus = new Set<number>();
@@ -601,9 +603,10 @@ export class KanbanComponent implements OnInit, OnDestroy {
     this.cdr.detectChanges();
   }
 
-  abrirAcaoEmMassa(acao: 'status' | 'prioridade') {
+  abrirAcaoEmMassa(acao: 'status' | 'prioridade' | 'data') {
     this.acaoEmMassa = acao;
     this.valorEmMassa = null;
+    this.valorEmMassaData = null;
     this.valorEmMassaTocado = false;
     this.cdr.detectChanges();
   }
@@ -611,6 +614,7 @@ export class KanbanComponent implements OnInit, OnDestroy {
   fecharAcaoEmMassa() {
     this.acaoEmMassa = null;
     this.valorEmMassa = null;
+    this.valorEmMassaData = null;
     this.valorEmMassaTocado = false;
   }
 
@@ -621,11 +625,6 @@ export class KanbanComponent implements OnInit, OnDestroy {
   }
 
   salvarEmMassa() {
-    if (this.valorEmMassa == null) {
-      this.valorEmMassaTocado = true;
-      return;
-    }
-
     const ids = [...this.selecionadas];
     const usuarioId = this.auth.usuario()?.id;
 
@@ -633,6 +632,20 @@ export class KanbanComponent implements OnInit, OnDestroy {
       this.limparSelecao();
       if (this.projeto) this.carregarTarefas(this.projeto.id);
     };
+
+    if (this.acaoEmMassa === 'data') {
+      if (!this.valorEmMassaData) return;
+      this.tarefaService.alterarDataEntregaEmMassa(ids, toUtcIso(this.valorEmMassaData), usuarioId).subscribe({
+        next: () => { this.snackbar.open('Data de entrega atualizada.', 'OK', { duration: 3000 }); concluir(); },
+        error: () => this.snackbar.open('Não foi possível atualizar a data de entrega.', 'OK', { duration: 3000 }),
+      });
+      return;
+    }
+
+    if (this.valorEmMassa == null) {
+      this.valorEmMassaTocado = true;
+      return;
+    }
 
     if (this.acaoEmMassa === 'status') {
       this.tarefaService.alterarStatusEmMassa(ids, this.valorEmMassa as StatusTarefa, usuarioId).subscribe({
@@ -1118,6 +1131,24 @@ export class KanbanComponent implements OnInit, OnDestroy {
       this.tarefaService.excluir(id).subscribe({
         next: () => this.carregarTarefas(this.projeto!.id),
         error: err => console.error('Erro ao excluir tarefa:', err),
+      });
+    });
+  }
+
+  duplicarTarefa(tarefa: Tarefa) {
+    const dialogRef = this.dialog.open(DuplicarTarefaDialogComponent, {
+      width: '480px',
+      data: { titulo: `${tarefa.titulo} (cópia)` },
+    });
+
+    dialogRef.afterClosed().subscribe(titulo => {
+      if (!titulo) return;
+      this.tarefaService.duplicar(tarefa.id, titulo).subscribe({
+        next: () => {
+          this.snackbar.open('Tarefa duplicada.', 'OK', { duration: 3000 });
+          if (this.projeto) this.carregarTarefas(this.projeto.id);
+        },
+        error: () => this.snackbar.open('Não foi possível duplicar a tarefa.', 'OK', { duration: 3000 }),
       });
     });
   }

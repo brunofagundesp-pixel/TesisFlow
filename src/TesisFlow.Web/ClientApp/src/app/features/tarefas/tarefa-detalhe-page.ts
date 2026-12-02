@@ -28,13 +28,14 @@ import { toDateTimeLocal, toUtcIso } from '../../core/utils/date.util';
 import { baixarEventoIcs } from '../../core/utils/calendar.util';
 import { membrosEfetivos } from '../../core/utils/projeto.util';
 import { ReacaoPickerComponent } from '../../shared/reacao-picker';
+import { SubtarefasTarefaComponent } from './subtarefas-tarefa';
 
 interface EventoHistorico { icon: string; mensagem: string; autor: string; data: string; timestamp: number; }
 
 @Component({
   selector: 'app-tarefa-detalhe',
   standalone: true,
-  imports: [ReactiveFormsModule, RouterLink, MatFormFieldModule, MatInputModule, MatSelectModule, MatButtonModule, MatIconModule, MatExpansionModule, MatTooltipModule, DatePipe, ColegioSelectComponent, AuthUrlPipe, ReacaoPickerComponent],
+  imports: [ReactiveFormsModule, RouterLink, MatFormFieldModule, MatInputModule, MatSelectModule, MatButtonModule, MatIconModule, MatExpansionModule, MatTooltipModule, DatePipe, ColegioSelectComponent, AuthUrlPipe, ReacaoPickerComponent, SubtarefasTarefaComponent],
   templateUrl: './tarefa-detalhe-page.html',
   styleUrl: './tarefa-detalhe-page.scss',
 })
@@ -118,6 +119,11 @@ export class TarefaDetalheComponent implements OnInit, OnDestroy {
     return tokenizarHtml(val);
   }
   comentarioHtml(c: Comentario): string { return (c.texto && c.texto.trim()) ? c.texto : '<span class="descricao-placeholder">Vazio</span>'; }
+
+  abrirSubtarefa(tarefa: Tarefa): void {
+    if (!tarefa.chave) return;
+    this.router.navigate(['/tarefas', tarefa.chave]);
+  }
   toggleEditDescricao() { this.editandoDescricao = !this.editandoDescricao; if (!this.editandoDescricao) { const e = document.querySelector('.descricao-panel .editor-content') as HTMLElement; if (e) this.form.patchValue({descricao: e.innerHTML}); } }
   salvarDescricao() { this.toggleEditDescricao(); }
   format(cmd: string, value?: string) { document.execCommand(cmd, false, value); }
@@ -172,7 +178,12 @@ export class TarefaDetalheComponent implements OnInit, OnDestroy {
   enviarResposta(c: Comentario) { const editor = document.querySelector(`.resposta-editor-${c.id} .editor-content`) as HTMLElement; const html = prepararHtmlComentario(editor); if (!html||html==='<br>') return; const uid = this.auth.usuario()!.id; this.comentarioService.criar({texto:html, tarefaId:this.tarefa.id, usuarioId:uid, comentarioPaiId:c.comentarioPaiId||c.id}).subscribe({next:()=>{this.respondendoComentarioId=null; this.carregarComentarios(); this.mencaoService.processarMencoes(html, this.membros, this.tarefa.chave||'', this.tarefa.titulo, uid, this.tarefa.projetoNome, this.tarefa.id, this.tarefa.projetoId);}}); }
   formatarTamanho(b: number): string { if (b<1024) return b+' B'; if (b<1048576) return (b/1024).toFixed(1)+' KB'; return (b/1048576).toFixed(1)+' MB'; }
   enviarArquivo(file: File) { this.enviandoAnexo=true; this.anexoService.upload(this.tarefa.id, file, this.auth.usuario()!.id).subscribe({next:()=>{this.enviandoAnexo=false; this.carregarAnexos();}, error:()=>this.enviandoAnexo=false}); }
-  uploadAnexo(e: Event) { const f = (e.target as HTMLInputElement).files?.[0]; if (f) this.enviarArquivo(f); }
+  uploadAnexo(e: Event) {
+    const files = (e.target as HTMLInputElement).files;
+    if (!files) return;
+    for (let i = 0; i < files.length; i++) this.enviarArquivo(files[i]);
+    (e.target as HTMLInputElement).value = '';
+  }
   excluirAnexo(id: number) { this.anexoService.excluir(id).subscribe({next:()=>this.carregarAnexos()}); }
   onDragOver(e: DragEvent) { e.preventDefault(); this.dragOver = true; }
   onDragLeave(e: DragEvent) { e.preventDefault(); this.dragOver = false; }

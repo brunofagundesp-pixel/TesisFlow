@@ -21,19 +21,20 @@
 
 .crm-input {
   width: 100%;
-  border: 1.5px solid var(--tf-border-input);
-  border-radius: 10px;
-  padding: 0.55rem 0.75rem;
-  font-size: 0.9rem;
+  height: 40px;
+  border: 1px solid var(--tf-border-input);
+  border-radius: 8px;
+  padding: 0 0.85rem;
+  font-size: 0.88rem;
   font-family: inherit;
   color: var(--tf-text-primary);
-  background: var(--tf-surface);
+  background: var(--tf-surface-subtle);
   outline: none;
-  transition: border-color 0.15s;
   box-sizing: border-box;
+  transition: border-color 0.15s, box-shadow 0.15s;
 
   &::placeholder { color: var(--tf-text-placeholder); }
-  &:focus { border-color: var(--tf-primary); }
+  &:focus { border-color: var(--tf-primary); box-shadow: 0 0 0 1.5px rgba(var(--tf-primary-rgb, 255 134 21), 0.25); }
 }
 
 .crm-textarea {
@@ -42,21 +43,46 @@
 
 .crm-select {
   width: 100%;
+  --mat-form-field-container-height: 40px;
+  --mat-form-field-container-vertical-padding: 6px;
 
+  ::ng-deep .mat-mdc-text-field-wrapper {
+    background: var(--tf-surface-subtle);
+    border: none;
+    box-shadow: inset 0 0 0 1px var(--tf-border-input);
+    border-radius: 8px;
+    height: 40px;
+    min-height: 40px;
+    transition: box-shadow 0.15s;
+  }
+
+  ::ng-deep .mdc-notched-outline { display: none; }
   ::ng-deep .mat-mdc-form-field-subscript-wrapper { display: none; }
-  ::ng-deep .mat-mdc-form-field-infix { min-height: 44px; }
+  ::ng-deep .mat-mdc-form-field-flex { height: 100%; align-items: center; }
+  ::ng-deep .mat-mdc-form-field-infix {
+    min-height: 0 !important;
+    height: 100%;
+    padding: 0 0.75rem;
+    display: flex;
+    align-items: center;
+  }
+  ::ng-deep .mat-mdc-select-value { font-size: 0.88rem; }
+  ::ng-deep .mat-mdc-input-element { font-size: 0.88rem; }
+
+  &:focus-within ::ng-deep .mat-mdc-text-field-wrapper { box-shadow: inset 0 0 0 1.5px var(--tf-primary); }
 }
 
 .crm-escola-fixa {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  padding: 0.55rem 0.75rem;
-  border: 1.5px solid var(--tf-border-input);
-  border-radius: 10px;
+  min-height: 40px;
+  padding: 0 0.85rem;
+  border: 1px solid var(--tf-border-input);
+  border-radius: 8px;
   background: var(--tf-surface-soft);
   color: var(--tf-text-body);
-  font-size: 0.9rem;
+  font-size: 0.88rem;
 
   mat-icon { font-size: 1.1rem; width: 1.1rem; height: 1.1rem; color: var(--tf-primary); }
 }
@@ -69,13 +95,14 @@
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  border: 1.5px solid var(--tf-border-input);
-  border-radius: 10px;
+  min-height: 40px;
+  border: 1px solid var(--tf-border-input);
+  border-radius: 8px;
   padding: 0 0.75rem;
-  background: var(--tf-surface);
-  transition: border-color 0.15s;
+  background: var(--tf-surface-subtle);
+  transition: border-color 0.15s, box-shadow 0.15s;
 
-  &:focus-within { border-color: var(--tf-primary); }
+  &:focus-within { border-color: var(--tf-primary); box-shadow: 0 0 0 1.5px rgba(var(--tf-primary-rgb, 255 134 21), 0.25); }
 
   mat-icon { color: var(--tf-text-placeholder); font-size: 1.1rem; width: 1.1rem; height: 1.1rem; }
 
@@ -85,7 +112,7 @@
     outline: none;
     background: none;
     padding: 0.55rem 0;
-    font-size: 0.9rem;
+    font-size: 0.88rem;
     font-family: inherit;
     color: var(--tf-text-primary);
 
@@ -226,8 +253,8 @@
   justify-content: center;
   width: 40px;
   height: 40px;
-  border-radius: 10px;
-  border: 1.5px solid var(--tf-border-input);
+  border-radius: 8px;
+  border: 1px solid var(--tf-border-input);
   background: none;
   color: var(--tf-text-muted);
   cursor: pointer;
@@ -299,4 +326,62 @@
   color: var(--tf-text-muted);
   text-transform: uppercase;
   letter-spacing: 0.04em;
+}
+
+.editor-container {
+  border: 1px solid var(--tf-border-input);
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--tf-surface-subtle);
+}
+
+.editor-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  padding: 0.4rem;
+  border-bottom: 1px solid var(--tf-border);
+  background: var(--tf-surface-soft);
+}
+
+.toolbar-btn {
+  border: none;
+  background: none;
+  padding: 0.3rem 0.5rem;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 0.85rem;
+  color: var(--tf-text-body);
+  &:hover { background: var(--tf-surface-hover); }
+  mat-icon { font-size: 1.1rem; width: 1.1rem; height: 1.1rem; }
+}
+
+.editor-content {
+  min-height: 120px;
+  padding: 0.6rem 0.75rem;
+  font-size: 0.9rem;
+  color: var(--tf-text-primary);
+  outline: none;
+  &:empty:before { content: attr(placeholder); color: var(--tf-text-placeholder); }
+}
+
+.crm-anexos-lista {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin-top: 0.5rem;
+}
+
+.crm-anexo-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.4rem 0.6rem;
+  border: 1px solid var(--tf-border);
+  border-radius: 8px;
+  background: var(--tf-surface-soft);
+  font-size: 0.85rem;
+  a { color: var(--tf-primary); text-decoration: none; }
+  button { border: none; background: none; cursor: pointer; color: var(--tf-text-muted); }
 }

@@ -2,6 +2,12 @@
   <div class="modal-header">
     <div class="modal-header-left">
       <span class="modal-task-id">{{ tarefa.chave || ('#' + tarefa.id) }}</span>
+      @if (tarefa.tarefaPaiId) {
+        <a class="subtarefa-pai-badge" [routerLink]="['/tarefas', tarefa.tarefaPaiChave]" (click)="fechar()" matTooltip="Tarefa principal">
+          <mat-icon>subdirectory_arrow_right</mat-icon>
+          Subtarefa de {{ tarefa.tarefaPaiChave || tarefa.tarefaPaiTitulo }}
+        </a>
+      }
       <span class="modal-task-id projeto-nome">
         @if (tarefa.projetoIcone) {
           <mat-icon [style.color]="tarefa.projetoCor || null">{{ tarefa.projetoIcone }}</mat-icon>
@@ -126,13 +132,15 @@
           </div>
 
           <div class="anexo-upload">
-            <input #fileInput type="file" (change)="uploadAnexo($event)" style="display: none" />
+            <input #fileInput type="file" multiple (change)="uploadAnexo($event)" style="display: none" />
             <button mat-stroked-button (click)="fileInput.click()" [disabled]="enviandoAnexo">
               <mat-icon>upload</mat-icon>
               @if (enviandoAnexo) { Enviando... } @else { Anexar arquivo }
             </button>
           </div>
         </mat-expansion-panel>
+
+        <app-subtarefas-tarefa [tarefa]="tarefa" (abrir)="abrirSubtarefa($event)"></app-subtarefas-tarefa>
 
         <mat-expansion-panel [expanded]="true" class="atividade-panel" togglePosition="before">
           <mat-expansion-panel-header>

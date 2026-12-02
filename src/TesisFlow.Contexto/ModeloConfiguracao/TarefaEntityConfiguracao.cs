@@ -33,6 +33,11 @@ namespace TesisFlow.Contexto.ModeloConfiguracao
                 .HasForeignKey(t => t.SprintId)
                 .OnDelete(DeleteBehavior.SetNull);
 
+            builder.HasOne(t => t.TarefaPai)
+                .WithMany()
+                .HasForeignKey(t => t.TarefaPaiId)
+                .OnDelete(DeleteBehavior.Restrict);
+
             builder.HasOne(t => t.Categoria)
                 .WithMany(c => c.Tarefas)
                 .HasForeignKey(t => t.CategoriaId)
@@ -48,6 +53,7 @@ namespace TesisFlow.Contexto.ModeloConfiguracao
             builder.HasIndex(t => t.CriadorId);
             builder.HasIndex(t => t.CategoriaId);
             builder.HasIndex(t => t.DataEntrega);
+            builder.HasIndex(t => t.TarefaPaiId);
         }
     }
 }

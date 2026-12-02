@@ -171,6 +171,8 @@ static async Task AplicarMigracoesAsync(WebApplication app)
         await GarantirTabelaMensagemReacoesAsync(db, logger);
         await GarantirColunaAsync(db, "Tarefas", "DataEntrega", "DATETIME NULL");
         await GarantirColunaAsync(db, "Tarefas", "LembreteNivel", "INT NOT NULL DEFAULT 0");
+        await GarantirColunaAsync(db, "Tarefas", "TarefaPaiId", "INT NULL");
+        await GarantirIndiceMensagensAsync(db);
         await GarantirColunaAsync(db, "Notificacoes", "TarefaId", "INT NULL");
         await GarantirColunaAsync(db, "Notificacoes", "ProjetoId", "INT NULL");
         await GarantirColunaAsync(db, "Projetos", "Cor", "VARCHAR(7) NULL");
@@ -225,6 +227,12 @@ static async Task MigrarCrmAsync(ApplicationDbContextTesisFlow db, ILogger logge
         await GarantirTabelaContatosAsync(db);
         await GarantirTabelaEscolasCrmAsync(db);
         await GarantirTabelaEscolasCrmHistoricoAsync(db);
+        await GarantirTabelaCrmOpcoesAsync(db);
+        await SeedCrmOpcoesAsync(db);
+        await GarantirTabelaAtendimentoAnexosAsync(db);
+        await db.Database.ExecuteSqlRawAsync("UPDATE `Atendimentos` SET `TipoInteracao` = `TipoInteracao` + 1 WHERE `TipoInteracao` IS NOT NULL AND `TipoInteracao` BETWEEN 0 AND 6");
+        await db.Database.ExecuteSqlRawAsync("UPDATE `Atendimentos` SET `Canal` = `Canal` + 8 WHERE `Canal` IS NOT NULL AND `Canal` BETWEEN 0 AND 4");
+        await db.Database.ExecuteSqlRawAsync("UPDATE `Atendimentos` SET `Resultado` = `Resultado` + 13 WHERE `Resultado` IS NOT NULL AND `Resultado` BETWEEN 0 AND 5");
 
         await GarantirColunaAsync(db, "Atendimentos", "TipoInteracao", "INT NULL");
         await GarantirColunaAsync(db, "Atendimentos", "Canal", "INT NULL");
@@ -397,6 +405,36 @@ static async Task GarantirTabelaContatosAsync(ApplicationDbContextTesisFlow db)
         ") ENGINE=InnoDB");
 }
 
+static async Task GarantirTabelaCrmOpcoesAsync(ApplicationDbContextTesisFlow db)
+{
+    await db.Database.ExecuteSqlRawAsync(
+        "CREATE TABLE IF NOT EXISTS `CrmOpcoes` (" +
+        "`Id` INT NOT NULL AUTO_INCREMENT, " +
+        "`Categoria` VARCHAR(50) NOT NULL, " +
+        "`Nome` VARCHAR(200) NOT NULL, " +
+        "`DataCriacao` DATETIME NOT NULL, " +
+        "`DataAtualizacao` DATETIME NULL, " +
+        "`Ativo` TINYINT(1) NOT NULL DEFAULT 1, " +
+        "PRIMARY KEY (`Id`), " +
+        "UNIQUE INDEX `IX_CrmOpcoes_Categoria_Nome` (`Categoria`, `Nome`), " +
+        "INDEX `IX_CrmOpcoes_Categoria` (`Categoria`) " +
+        ") ENGINE=InnoDB");
+}
+
+static async Task SeedCrmOpcoesAsync(ApplicationDbContextTesisFlow db)
+{
+    var seeds = new (int id, string cat, string nome)[]
+    {
+        (1,"TipoInteracao","Primeiro contato"),(2,"TipoInteracao","Retorno"),(3,"TipoInteracao","Ligação"),(4,"TipoInteracao","Apresentação"),(5,"TipoInteracao","Envio de proposta"),(6,"TipoInteracao","Negociação"),(7,"TipoInteracao","Outro"),
+        (8,"Canal","WhatsApp"),(9,"Canal","Telefone"),(10,"Canal","E-mail"),(11,"Canal","Presencial"),(12,"Canal","Outro"),
+        (13,"ResultadoContato","Sem resposta"),(14,"ResultadoContato","Demonstrou interesse"),(15,"ResultadoContato","Solicitou retorno"),(16,"ResultadoContato","Reunião agendada"),(17,"ResultadoContato","Não tem interesse"),(18,"ResultadoContato","Outro"),
+    };
+    foreach (var (id, cat, nome) in seeds)
+    {
+        await db.Database.ExecuteSqlInterpolatedAsync($"INSERT IGNORE INTO `CrmOpcoes` (`Id`,`Categoria`,`Nome`,`DataCriacao`,`Ativo`) VALUES ({id},{cat},{nome},UTC_TIMESTAMP(),1)");
+    }
+}
+
 static async Task GarantirTabelaEscolasCrmAsync(ApplicationDbContextTesisFlow db)
 {
     await db.Database.ExecuteSqlRawAsync(
@@ -478,6 +516,47 @@ static async Task GarantirIndiceColegioNotasAsync(ApplicationDbContextTesisFlow 
     {
         await db.Database.ExecuteSqlRawAsync("CREATE INDEX `IX_ColegioNotas_ColegioId` ON `ColegioNotas` (`ColegioId`)");
     }
+}
+
+static async Task GarantirIndiceMensagensAsync(ApplicationDbContextTesisFlow db)
+{
+    var indices = new (string nome, string sql)[]
+    {
+        ("IX_Mensagens_RemetenteId", "CREATE INDEX `IX_Mensagens_RemetenteId` ON `Mensagens` (`RemetenteId`)"),
+        ("IX_Mensagens_RemetenteId_DataCriacao", "CREATE INDEX `IX_Mensagens_RemetenteId_DataCriacao` ON `Mensagens` (`RemetenteId`, `DataCriacao`)"),
+        ("IX_Mensagens_RemetenteId_DestinatarioId_DataCriacao", "CREATE INDEX `IX_Mensagens_RemetenteId_DestinatarioId_DataCriacao` ON `Mensagens` (`RemetenteId`, `DestinatarioId`, `DataCriacao`)"),
+    };
+
+    foreach (var (nome, sql) in indices)
+    {
+        var existe = Convert.ToInt64(await ObterEscalarAsync(db,
+            "SELECT COUNT(*) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = @tabela AND INDEX_NAME = @indice",
+            ("@tabela", "Mensagens"), ("@indice", nome)));
+
+        if (existe == 0)
+        {
+            await db.Database.ExecuteSqlRawAsync(sql);
+        }
+    }
+}
+
+static async Task GarantirTabelaAtendimentoAnexosAsync(ApplicationDbContextTesisFlow db)
+{
+    await db.Database.ExecuteSqlRawAsync(
+        "CREATE TABLE IF NOT EXISTS `AtendimentoAnexos` (" +
+        "`Id` INT NOT NULL AUTO_INCREMENT, " +
+        "`AtendimentoId` INT NOT NULL, " +
+        "`NomeArquivo` VARCHAR(300) NOT NULL, " +
+        "`Caminho` VARCHAR(500) NOT NULL, " +
+        "`Tipo` VARCHAR(100) NULL, " +
+        "`Tamanho` BIGINT NOT NULL DEFAULT 0, " +
+        "`UsuarioId` INT NOT NULL DEFAULT 0, " +
+        "`DataCriacao` DATETIME NOT NULL, " +
+        "`DataAtualizacao` DATETIME NULL, " +
+        "`Ativo` TINYINT(1) NOT NULL DEFAULT 1, " +
+        "PRIMARY KEY (`Id`), " +
+        "INDEX `IX_AtendimentoAnexos_AtendimentoId` (`AtendimentoId`) " +
+        ") ENGINE=InnoDB");
 }
 
 static async Task GarantirTabelaMensagemReacoesAsync(ApplicationDbContextTesisFlow db, ILogger logger)

@@ -22,6 +22,7 @@ namespace TesisFlow.Core.Servicos.Tarefas
                 .AsNoTracking()
                 .AsSplitQuery()
                 .Include(t => t.Projeto)
+                .Include(t => t.TarefaPai)
                 .Include(t => t.Categoria)
                 .Include(t => t.TarefaResponsaveis).ThenInclude(tr => tr.Usuario)
                 .Include(t => t.Criador)
@@ -42,6 +43,7 @@ namespace TesisFlow.Core.Servicos.Tarefas
                 .AsNoTracking()
                 .AsSplitQuery()
                 .Include(t => t.Projeto)
+                .Include(t => t.TarefaPai)
                 .Include(t => t.Categoria)
                 .Include(t => t.TarefaResponsaveis).ThenInclude(tr => tr.Usuario)
                 .Include(t => t.Criador)
@@ -57,6 +59,7 @@ namespace TesisFlow.Core.Servicos.Tarefas
                 .AsNoTracking()
                 .AsSplitQuery()
                 .Include(t => t.Projeto)
+                .Include(t => t.TarefaPai)
                 .Include(t => t.Categoria)
                 .Include(t => t.TarefaResponsaveis).ThenInclude(tr => tr.Usuario)
                 .Include(t => t.Criador)
@@ -71,6 +74,7 @@ namespace TesisFlow.Core.Servicos.Tarefas
                 .AsNoTracking()
                 .AsSplitQuery()
                 .Include(t => t.Projeto)
+                .Include(t => t.TarefaPai)
                 .Include(t => t.Categoria)
                 .Include(t => t.TarefaResponsaveis).ThenInclude(tr => tr.Usuario)
                 .Include(t => t.Criador)
@@ -87,6 +91,7 @@ namespace TesisFlow.Core.Servicos.Tarefas
                 .AsNoTracking()
                 .AsSplitQuery()
                 .Include(t => t.Projeto)
+                .Include(t => t.TarefaPai)
                 .Include(t => t.Categoria)
                 .Include(t => t.TarefaResponsaveis).ThenInclude(tr => tr.Usuario)
                 .Include(t => t.Criador)
@@ -103,6 +108,7 @@ namespace TesisFlow.Core.Servicos.Tarefas
                 .AsNoTracking()
                 .AsSplitQuery()
                 .Include(t => t.Projeto)
+                .Include(t => t.TarefaPai)
                 .Include(t => t.Categoria)
                 .Include(t => t.TarefaResponsaveis).ThenInclude(tr => tr.Usuario)
                 .Where(t => t.SprintId == sprintId && t.Ativo)
@@ -117,6 +123,7 @@ namespace TesisFlow.Core.Servicos.Tarefas
                 .AsNoTracking()
                 .AsSplitQuery()
                 .Include(t => t.Projeto)
+                .Include(t => t.TarefaPai)
                 .Include(t => t.Categoria)
                 .Include(t => t.TarefaResponsaveis).ThenInclude(tr => tr.Usuario)
                 .Include(t => t.Criador)
@@ -146,6 +153,8 @@ namespace TesisFlow.Core.Servicos.Tarefas
                     ProjetoNome = t.Projeto.Nome,
                     ProjetoIcone = t.Projeto.Icone,
                     ProjetoCor = t.Projeto.Cor,
+                    TarefaPaiId = t.TarefaPaiId,
+                    TarefaPaiChave = t.TarefaPai != null ? t.TarefaPai.Chave : null,
                     DataEntrega = t.DataEntrega != null ? DateTime.SpecifyKind(t.DataEntrega.Value, DateTimeKind.Utc) : (DateTime?)null,
                     DataCriacao = DateTime.SpecifyKind(t.DataCriacao, DateTimeKind.Utc),
                     ColegioId = t.ColegioId,
@@ -173,6 +182,7 @@ namespace TesisFlow.Core.Servicos.Tarefas
                 .AsNoTracking()
                 .AsSplitQuery()
                 .Include(t => t.Projeto)
+                .Include(t => t.TarefaPai)
                 .Include(t => t.Categoria)
                 .Include(t => t.TarefaResponsaveis).ThenInclude(tr => tr.Usuario)
                 .Include(t => t.Criador)
@@ -182,6 +192,23 @@ namespace TesisFlow.Core.Servicos.Tarefas
                     || (t.DataEntrega != null && t.DataEntrega >= MeuDiaPeriodo.InicioHojeUtc && t.DataEntrega < MeuDiaPeriodo.FimHojeUtc
                         && (t.Projeto.LiderId == usuarioId || t.Projeto.Membros.Any(pm => pm.UsuarioId == usuarioId && pm.Ativo && pm.Status == Modelo.Enums.StatusConvite.Aceito))
                         && !_context.TarefasMeuDia.Any(td => td.TarefaId == t.Id && td.UsuarioId == usuarioId && td.Data == hoje && !td.Ativo))))
+                .OrderBy(t => t.Ordem)
+                .ToListAsync();
+        }
+
+        public async Task<IEnumerable<Tarefa>> ObterSubtarefasAsync(int tarefaPaiId, int usuarioId)
+        {
+            return await _context.Tarefas
+                .AsNoTracking()
+                .AsSplitQuery()
+                .Include(t => t.Projeto)
+                .Include(t => t.TarefaPai)
+                .Include(t => t.Categoria)
+                .Include(t => t.TarefaResponsaveis).ThenInclude(tr => tr.Usuario)
+                .Include(t => t.Criador)
+                .Include(t => t.Sprint)
+                .Where(t => t.TarefaPaiId == tarefaPaiId && t.Ativo)
+                .Where(PodeVer(usuarioId))
                 .OrderBy(t => t.Ordem)
                 .ToListAsync();
         }
@@ -198,6 +225,7 @@ namespace TesisFlow.Core.Servicos.Tarefas
             return await _context.Tarefas
                 .AsNoTracking()
                 .Include(t => t.Projeto)
+                .Include(t => t.TarefaPai)
                 .Include(t => t.Categoria)
                 .Include(t => t.TarefaResponsaveis).ThenInclude(tr => tr.Usuario)
                 .Include(t => t.Criador)
@@ -281,6 +309,7 @@ namespace TesisFlow.Core.Servicos.Tarefas
                 .AsNoTracking()
                 .AsSplitQuery()
                 .Include(t => t.Projeto)
+                .Include(t => t.TarefaPai)
                 .Include(t => t.Categoria)
                 .Include(t => t.TarefaResponsaveis).ThenInclude(tr => tr.Usuario)
                 .Include(t => t.Criador)
@@ -294,6 +323,7 @@ namespace TesisFlow.Core.Servicos.Tarefas
                 .AsNoTracking()
                 .AsSplitQuery()
                 .Include(t => t.Projeto)
+                .Include(t => t.TarefaPai)
                 .Include(t => t.Categoria)
                 .Include(t => t.TarefaResponsaveis).ThenInclude(tr => tr.Usuario)
                 .Include(t => t.Criador)

@@ -30,6 +30,8 @@ import { criarMarcacaoImagemComentario, prepararHtmlComentario } from '../../cor
 import { baixarEventoIcs, gerarUrlGoogle, gerarUrlOutlook } from '../../core/utils/calendar.util';
 import { membrosEfetivos } from '../../core/utils/projeto.util';
 import { ReacaoPickerComponent } from '../../shared/reacao-picker';
+import { Router, RouterLink } from '@angular/router';
+import { SubtarefasTarefaComponent } from '../tarefas/subtarefas-tarefa';
 
 interface EventoHistorico {
   icon: string;
@@ -51,6 +53,8 @@ interface EventoHistorico {
     ColegioSelectComponent,
     AuthUrlPipe,
     ReacaoPickerComponent,
+    SubtarefasTarefaComponent,
+    RouterLink,
   ],
   templateUrl: './tarefa-detalhe-modal.html',
   styleUrl: './tarefa-detalhe-modal.scss',
@@ -124,6 +128,7 @@ export class TarefaDetalheModalComponent {
     private notificacaoService: NotificacaoService,
     private imagemService: ImagemService,
     private cdr: ChangeDetectorRef,
+    private router: Router,
     @Inject(MAT_DIALOG_DATA) public data: { tarefa: Tarefa; membros: ProjetoMembro[] },
   ) {
     this.tarefa = data.tarefa;
@@ -621,9 +626,10 @@ export class TarefaDetalheModalComponent {
 
   uploadAnexo(event: Event) {
     const input = event.target as HTMLInputElement;
-    const file = input.files?.[0];
-    if (!file) return;
-    this.enviarArquivo(file);
+    const files = input.files;
+    if (!files) return;
+    for (let i = 0; i < files.length; i++) this.enviarArquivo(files[i]);
+    input.value = '';
   }
 
   excluirAnexo(id: number) {
@@ -671,6 +677,12 @@ export class TarefaDetalheModalComponent {
         this.enviandoAnexo = false;
       },
     });
+  }
+
+  abrirSubtarefa(tarefa: Tarefa): void {
+    if (!tarefa.chave) return;
+    this.dialogRef.close();
+    this.router.navigate(['/tarefas', tarefa.chave]);
   }
 
   salvar() {

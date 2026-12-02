@@ -50,6 +50,16 @@ export class CrmService {
     return this.http.get<EscolaCrm[]>('/api/EscolaCrm');
   }
 
+  listarOpcoesCrm(categoria: string, busca?: string): Observable<{ id: number; nome: string; categoria: string }[]> {
+    let params = new HttpParams().set('categoria', categoria);
+    if (busca) params = params.set('busca', busca);
+    return this.http.get<{ id: number; nome: string; categoria: string }[]>('/api/CrmOpcoes', { params });
+  }
+
+  criarOpcaoCrm(categoria: string, nome: string): Observable<{ id: number; nome: string; categoria: string }> {
+    return this.http.post<{ id: number; nome: string; categoria: string }>('/api/CrmOpcoes', { categoria, nome });
+  }
+
   obterEscolaCrmPorColegio(colegioId: number): Observable<EscolaCrm> {
     return this.http.get<EscolaCrm>(`/api/EscolaCrm/colegio/${colegioId}`);
   }
@@ -80,5 +90,19 @@ export class CrmService {
 
   excluir(id: number): Observable<void> {
     return this.http.delete<void>(`/api/Crm/${id}`);
+  }
+
+  listarAnexosAtendimento(atendimentoId: number): Observable<{ id: number; nomeArquivo: string; tamanho: number; tipo: string }[]> {
+    return this.http.get<{ id: number; nomeArquivo: string; tamanho: number; tipo: string }[]>(`/api/AtendimentoAnexos/atendimento/${atendimentoId}`);
+  }
+
+  uploadAnexoAtendimento(atendimentoId: number, arquivo: File): Observable<{ id: number; nomeArquivo: string }> {
+    const form = new FormData();
+    form.append('arquivo', arquivo);
+    return this.http.post<{ id: number; nomeArquivo: string }>(`/api/AtendimentoAnexos/upload/${atendimentoId}`, form);
+  }
+
+  excluirAnexoAtendimento(id: number): Observable<void> {
+    return this.http.delete<void>(`/api/AtendimentoAnexos/${id}`);
   }
 }
