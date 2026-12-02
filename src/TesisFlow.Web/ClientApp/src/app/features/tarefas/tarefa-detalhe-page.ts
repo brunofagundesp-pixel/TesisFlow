@@ -10,6 +10,7 @@ import { MatExpansionModule } from '@angular/material/expansion';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { DatePipe } from '@angular/common';
 import { TarefaService } from './tarefa.service';
+import { MeuDiaService } from '../../core/services/meu-dia.service';
 import { ComentarioService } from './comentario.service';
 import { AnexoService } from './anexo.service';
 import { HistoricoTarefaService } from './historico-tarefa.service';
@@ -46,6 +47,7 @@ export class TarefaDetalheComponent implements OnInit, OnDestroy {
   private comentariosSkip = 0;
   readonly comentariosPorPagina = 10;
   anexos: Anexo[] = [];
+  anexosExpandidos = false;
   historico: HistoricoTarefa[] = [];
   enviandoComentario = false; enviandoAnexo = false; dragOver = false; carregando = true;
   editandoDescricao = false; editandoComentarioId: number | null = null;
@@ -83,6 +85,7 @@ export class TarefaDetalheComponent implements OnInit, OnDestroy {
     public auth: AuthService, private cdr: ChangeDetectorRef,
     private notificacaoService: NotificacaoService,
     private imagemService: ImagemService,
+    private meuDiaService: MeuDiaService,
   ) {}
 
   ngOnInit() {
@@ -103,6 +106,7 @@ export class TarefaDetalheComponent implements OnInit, OnDestroy {
         contatoNome: [t.contatoNome || ''],
         dataEntrega: [toDateTimeLocal(t.dataEntrega)],
       });
+      this.anexosExpandidos = false;
       this.carregarComentarios(); this.carregarAnexos(); this.carregarHistorico();
       this.projetoService.obter(t.projetoId).subscribe(p => this.membros = membrosEfetivos(p, this.auth.usuario()));
     });
@@ -136,7 +140,13 @@ export class TarefaDetalheComponent implements OnInit, OnDestroy {
 
   carregarComentarios() { this.comentariosSkip = 0; this.comentarioService.listar(this.tarefa.id, 0, this.comentariosPorPagina).subscribe(res => { this.comentarios = res.comentarios; this.temMaisComentarios = res.temMais; this.comentariosSkip = res.comentarios.filter(c => !c.comentarioPaiId).length; this.carregarReacoes(res.comentarios.map(c => c.id)); this.verificar(); }); }
   carregarMaisComentarios() { if (this.carregandoMaisComentarios) return; this.carregandoMaisComentarios = true; this.comentarioService.listar(this.tarefa.id, this.comentariosSkip, this.comentariosPorPagina).subscribe({ next: res => { this.comentarios = [...this.comentarios, ...res.comentarios]; this.temMaisComentarios = res.temMais; this.comentariosSkip += res.comentarios.filter(c => !c.comentarioPaiId).length; this.carregarReacoes(res.comentarios.map(c => c.id)); this.carregandoMaisComentarios = false; }, error: () => this.carregandoMaisComentarios = false }); }
-  carregarAnexos() { this.anexoService.listar(this.tarefa.id).subscribe(a => { this.anexos = a; this.verificar(); }); }
+  carregarAnexos() { this.anexoService.listar(this.tarefa.id).subscribe(a => { this.anexos = a; if (a.length || this.tarefaCriadaHoje()) this.anexosExpandidos = true; this.verificar(); }); }
+
+  private tarefaCriadaHoje(): boolean {
+    const criacao = this.tarefa?.dataCriacao;
+    if (!criacao) return false;
+    return new Date(criacao).toDateString() === new Date().toDateString();
+  }
   carregarHistorico() { this.historicoService.listar(this.tarefa.id).subscribe(h => { this.historico = h; this.verificar(); }); }
   verificar() { this.loaded.anexos = this.loaded.comentarios = this.loaded.historico = true; if (this.carregando) setTimeout(() => { this.carregando = false; this.cdr.detectChanges(); }, 300); }
 
@@ -152,7 +162,7 @@ export class TarefaDetalheComponent implements OnInit, OnDestroy {
     return ev.sort((a,b) => b.timestamp - a.timestamp);
   }
 
-  enviarComentario() { const editor = document.querySelector('.novo-comentario-editor .editor-content') as HTMLElement; const html = prepararHtmlComentario(editor); if (!html || html === '<br>') return; const uid = this.auth.usuario()!.id; this.enviandoComentario = true; this.comentarioService.criar({texto:html, tarefaId:this.tarefa.id, usuarioId:uid}).subscribe({next:()=>{this.novoComentarioHtml=''; this.enviandoComentario=false; this.carregarComentarios(); this.mencaoService.processarMencoes(html, this.membros, this.tarefa.chave||'', this.tarefa.titulo, uid, this.tarefa.projetoNome, this.tarefa.id, this.tarefa.projetoId);}, error:()=>this.enviandoComentario=false}); }
+  enviarComentario() { const editor = document.querySelector('.novo-comentario-editor .editor-content') as HTMLElement; const html = prepararHtmlComentario(editor); if (!html || html === '<br>') return; const uid = this.auth.usuario()!.id; this.enviandoComentario = true; this.comentarioService.criar({texto:html, tarefaId:this.tarefa.id, usuarioId:uid}).subscribe({next:()=>{this.novoComentarioHtml=''; if(editor) editor.innerHTML=''; this.enviandoComentario=false; this.carregarComentarios(); this.mencaoService.processarMencoes(html, this.membros, this.tarefa.chave||'', this.tarefa.titulo, uid, this.tarefa.projetoNome, this.tarefa.id, this.tarefa.projetoId);}, error:()=>this.enviandoComentario=false}); }
   iniciarEdicaoComentario(c: Comentario) { if (this.editandoComentarioId !== c.id) { this.editandoComentarioId = c.id; this.comentarioEditHtml = c.texto; } }
   cancelarEdicaoComentario() { this.editandoComentarioId = null; this.comentarioEditHtml = ''; }
   salvarEdicaoComentario(c: Comentario) { const editor = document.querySelector(`.comentario-editor-${c.id} .editor-content`) as HTMLElement; const texto = prepararHtmlComentario(editor); this.comentarioService.atualizar(c.id, {texto, tarefaId:c.tarefaId, usuarioId:c.usuarioId}).subscribe({next:()=>{this.editandoComentarioId=null; this.carregarComentarios();}}); }
@@ -171,5 +181,5 @@ export class TarefaDetalheComponent implements OnInit, OnDestroy {
   @HostListener('document:click', ['$event'])
   fecharMenusAcoes(e: MouseEvent) { const t = e.target as HTMLElement; if (!t.closest('.card-menu-btn') && !t.closest('.acao-dropdown')) { /* keep open */ } }
 
-  salvar() { if (this.form.invalid) return; if (this.editandoDescricao) this.toggleEditDescricao(); const colegio: ColegioRef | null = this.form.value.colegio || null; this.tarefaService.atualizar(this.tarefa.id, {titulo:this.form.value.titulo, descricao:this.form.value.descricao, status:this.form.value.status, prioridade:this.form.value.prioridade, tipo:this.form.value.tipo, projetoId:this.tarefa.projetoId, responsavelIds:this.form.value.responsavelIds||[], criadorId:this.tarefa.criadorId, atorId:this.auth.usuario()?.id, colegioId:colegio?.id ?? null, colegioNome:colegio?.nome ?? null, contatoNome:this.form.value.contatoNome || null, dataEntrega:toUtcIso(this.form.value.dataEntrega)}).subscribe({next:()=>this.cdr.detectChanges()}); }
+  salvar() { if (this.form.invalid) return; if (this.editandoDescricao) this.toggleEditDescricao(); const colegio: ColegioRef | null = this.form.value.colegio || null; this.tarefaService.atualizar(this.tarefa.id, {titulo:this.form.value.titulo, descricao:this.form.value.descricao, status:this.form.value.status, prioridade:this.form.value.prioridade, tipo:this.form.value.tipo, projetoId:this.tarefa.projetoId, responsavelIds:this.form.value.responsavelIds||[], criadorId:this.tarefa.criadorId, atorId:this.auth.usuario()?.id, colegioId:colegio?.id ?? null, colegioNome:colegio?.nome ?? null, contatoNome:this.form.value.contatoNome || null, dataEntrega:toUtcIso(this.form.value.dataEntrega)}).subscribe({next:()=>{ this.cdr.detectChanges(); this.meuDiaService.recarregar(); }}); }
 }

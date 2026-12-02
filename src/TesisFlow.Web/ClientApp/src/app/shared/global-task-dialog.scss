@@ -45,25 +45,81 @@
   padding-left: 0.25rem;
 }
 
-.descricao-native {
-  width: 100%;
+.editor-container {
   border: 1px solid var(--tf-border-input);
-  outline: none;
-  background: var(--tf-surface-subtle);
   border-radius: 8px;
-  padding: 0.65rem 0.85rem;
-  font-size: 0.85rem;
-  font-family: inherit;
+  overflow: hidden;
+  background: var(--tf-surface-subtle);
+}
+
+.editor-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.35rem 0.5rem;
+  background: var(--tf-surface-soft);
+  border-bottom: 1px solid var(--tf-border);
+  flex-wrap: wrap;
+}
+
+.toolbar-btn {
+  min-width: 30px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background: none;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 0.8rem;
   color: var(--tf-text-body);
-  resize: vertical;
-  min-height: 64px;
-  line-height: 1.5;
+  font-family: inherit;
+  padding: 0 0.5rem;
+  transition: background 0.1s;
+
+  &:hover { background: var(--tf-border-strong); }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+
+  mat-icon {
+    font-size: 1.05rem;
+    width: 1.05rem;
+    height: 1.05rem;
+  }
+}
+
+.editor-content {
+  padding: 0.65rem 0.85rem;
+  min-height: 110px;
+  max-height: 260px;
+  overflow-y: auto;
+  font-size: 0.88rem;
+  line-height: 1.6;
+  color: var(--tf-text-body);
+  background: var(--tf-surface-subtle);
+  outline: none;
   box-sizing: border-box;
-  transition: background 0.15s, box-shadow 0.15s, border-color 0.15s;
 
-  &::placeholder { color: var(--tf-text-placeholder); }
+  &:empty::before {
+    content: attr(placeholder);
+    color: var(--tf-text-placeholder);
+    font-style: italic;
+  }
 
-  &:focus { border-color: var(--tf-primary); box-shadow: 0 0 0 1.5px rgba(var(--tf-primary-rgb, 255 134 21), 0.25); }
+  img {
+    max-width: 220px;
+    max-height: 160px;
+    border-radius: 8px;
+    cursor: zoom-in;
+    display: block;
+    margin: 0.35rem 0;
+    border: 1px solid var(--tf-border);
+    object-fit: cover;
+  }
 }
 
 .details-divider {

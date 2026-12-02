@@ -432,11 +432,14 @@ namespace TesisFlow.Core.Servicos.Tarefas
             var historicos = new List<HistoricoTarefa>();
             var movimentacoes = new List<TarefaMoverDTO>();
 
-            var ids = itens.Select(i => i.Id).ToList();
-            var tarefas = await _context.Tarefas
-                .Where(t => ids.Contains(t.Id))
-                .ToListAsync();
-            var tarefaMap = tarefas.ToDictionary(t => t.Id);
+            // Pomelo/MySQL não suporta primitive collection em Contains — buscar individualmente
+            var tarefaMap = new Dictionary<int, Tarefa>();
+            foreach (var item in itens)
+            {
+                if (tarefaMap.ContainsKey(item.Id)) continue;
+                var t = await _context.Tarefas.FindAsync(item.Id);
+                if (t != null) tarefaMap[item.Id] = t;
+            }
 
             foreach (var item in itens)
             {
@@ -473,9 +476,13 @@ namespace TesisFlow.Core.Servicos.Tarefas
 
         public async Task AlterarStatusEmMassaAsync(List<int> ids, Modelo.Enums.StatusTarefa status, int usuarioId)
         {
-            var tarefas = await _context.Tarefas
-                .Where(t => ids.Contains(t.Id))
-                .ToListAsync();
+            // Pomelo/MySQL não suporta primitive collection em Contains — buscar individualmente
+            var tarefas = new List<Tarefa>();
+            foreach (var id in ids.Distinct())
+            {
+                var t = await _context.Tarefas.FindAsync(id);
+                if (t != null) tarefas.Add(t);
+            }
 
             var historicos = new List<HistoricoTarefa>();
             var movimentacoes = new List<Tarefa>();
@@ -512,9 +519,13 @@ namespace TesisFlow.Core.Servicos.Tarefas
 
         public async Task AlterarPrioridadeEmMassaAsync(List<int> ids, Modelo.Enums.PrioridadeTarefa prioridade, int usuarioId)
         {
-            var tarefas = await _context.Tarefas
-                .Where(t => ids.Contains(t.Id))
-                .ToListAsync();
+            // Pomelo/MySQL não suporta primitive collection em Contains — buscar individualmente
+            var tarefas = new List<Tarefa>();
+            foreach (var id in ids.Distinct())
+            {
+                var t = await _context.Tarefas.FindAsync(id);
+                if (t != null) tarefas.Add(t);
+            }
 
             var historicos = new List<HistoricoTarefa>();
 

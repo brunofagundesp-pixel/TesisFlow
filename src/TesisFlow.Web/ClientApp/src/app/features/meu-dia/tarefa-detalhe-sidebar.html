@@ -2,7 +2,12 @@
   <div class="sidebar-header">
     <div class="sidebar-header-left">
       <span class="sidebar-task-id">{{ tarefa.chave || ('#' + tarefa.id) }}</span>
-      <span class="sidebar-task-id">{{ tarefa.projetoNome }}</span>
+      <span class="sidebar-task-id projeto-nome">
+        @if (tarefa.projetoIcone) {
+          <mat-icon [style.color]="tarefa.projetoCor || null">{{ tarefa.projetoIcone }}</mat-icon>
+        }
+        <span>{{ tarefa.projetoNome }}</span>
+      </span>
     </div>
     <div class="sidebar-header-right">
       @if (souResponsavel()) {
@@ -67,7 +72,7 @@
           }
         </mat-expansion-panel>
 
-        <mat-expansion-panel [expanded]="true" class="anexos-panel" togglePosition="before">
+        <mat-expansion-panel [expanded]="anexosExpandidos" (opened)="anexosExpandidos = true" (closed)="anexosExpandidos = false" class="anexos-panel" togglePosition="before">
           <mat-expansion-panel-header>
             <mat-panel-title>Anexos @if (anexos.length > 0) { <span class="panel-count">{{ anexos.length }}</span> }</mat-panel-title>
           </mat-expansion-panel-header>

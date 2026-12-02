@@ -65,7 +65,7 @@ export class MeuDiaComponent implements OnInit {
   ) {}
 
   ngOnInit() {
-    this.meuDiaService.inicializar();
+    this.meuDiaService.recarregar();
   }
 
   temMeuDia(tarefa: Tarefa): boolean {

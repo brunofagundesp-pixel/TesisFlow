@@ -25,7 +25,12 @@
               <span class="lixeira-chave">{{ t.chave }}</span>
               <span class="lixeira-titulo">{{ t.titulo }}</span>
             </div>
-            <span class="lixeira-projeto">{{ t.projetoNome }}</span>
+            <span class="lixeira-projeto projeto-nome">
+              @if (t.projetoIcone) {
+                <mat-icon [style.color]="t.projetoCor || null">{{ t.projetoIcone }}</mat-icon>
+              }
+              <span>{{ t.projetoNome }}</span>
+            </span>
           </div>
 
           <span class="lixeira-status" [class]="'s-' + t.status">{{ statusLabel(t.status) }}</span>

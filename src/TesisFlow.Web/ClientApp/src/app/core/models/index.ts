@@ -87,6 +87,8 @@ export interface Tarefa {
   ordem: number;
   projetoId: number;
   projetoNome: string;
+  projetoIcone?: string | null;
+  projetoCor?: string | null;
   sprintId?: number;
   sprintNome?: string;
   responsaveis: TarefaResponsavel[];

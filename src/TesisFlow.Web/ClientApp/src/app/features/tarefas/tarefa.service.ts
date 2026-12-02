@@ -27,6 +27,10 @@ export class TarefaService {
     return this.api.get<Tarefa[]>('Tarefas/responsavel');
   }
 
+  listarDashboard(): Observable<Tarefa[]> {
+    return this.api.get<Tarefa[]>('Tarefas/dashboard');
+  }
+
   listarMeuDia(): Observable<number[]> {
     return this.api.get<number[]>('Tarefas/meu-dia');
   }

@@ -2,6 +2,7 @@ using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using TesisFlow.Contexto.Contextos;
 using TesisFlow.Core.Interfaces;
+using TesisFlow.Modelo.DTOs;
 using TesisFlow.Modelo.Entidades;
 
 namespace TesisFlow.Core.Servicos.Tarefas
@@ -124,6 +125,47 @@ namespace TesisFlow.Core.Servicos.Tarefas
                 .ToListAsync();
         }
 
+        public async Task<IEnumerable<TarefaDashboardDTO>> ObterParaDashboardAsync(int usuarioId)
+        {
+            return await _context.Tarefas
+                .AsNoTracking()
+                .Where(t => t.Ativo
+                    && t.TarefaResponsaveis.Any(tr => tr.UsuarioId == usuarioId)
+                    && t.Status != Modelo.Enums.StatusTarefa.Feito
+                    && t.Status != Modelo.Enums.StatusTarefa.Cancelado)
+                .OrderBy(t => t.Ordem)
+                .Select(t => new TarefaDashboardDTO
+                {
+                    Id = t.Id,
+                    Titulo = t.Titulo,
+                    Chave = t.Chave,
+                    Status = t.Status,
+                    Prioridade = t.Prioridade,
+                    Ordem = t.Ordem,
+                    ProjetoId = t.ProjetoId,
+                    ProjetoNome = t.Projeto.Nome,
+                    ProjetoIcone = t.Projeto.Icone,
+                    ProjetoCor = t.Projeto.Cor,
+                    DataEntrega = t.DataEntrega != null ? DateTime.SpecifyKind(t.DataEntrega.Value, DateTimeKind.Utc) : (DateTime?)null,
+                    DataCriacao = DateTime.SpecifyKind(t.DataCriacao, DateTimeKind.Utc),
+                    ColegioId = t.ColegioId,
+                    ColegioNome = t.ColegioNome,
+                    ContatoNome = t.ContatoNome,
+                    CategoriaNome = t.Categoria != null ? t.Categoria.Nome : string.Empty,
+                    CategoriaIcone = t.Categoria != null ? t.Categoria.Icone : string.Empty,
+                    CategoriaCor = t.Categoria != null ? t.Categoria.Cor : string.Empty,
+                    Responsaveis = t.TarefaResponsaveis
+                        .Select(tr => new ResponsavelDTO
+                        {
+                            Id = tr.UsuarioId,
+                            Nome = tr.Usuario.Nome,
+                            Foto = tr.Usuario.Foto
+                        })
+                        .ToList()
+                })
+                .ToListAsync();
+        }
+
         public async Task<IEnumerable<Tarefa>> ObterPorMeuDiaAsync(int usuarioId)
         {
             var hoje = DateTime.Today;
@@ -135,7 +177,11 @@ namespace TesisFlow.Core.Servicos.Tarefas
                 .Include(t => t.TarefaResponsaveis).ThenInclude(tr => tr.Usuario)
                 .Include(t => t.Criador)
                 .Include(t => t.Sprint)
-                .Where(t => t.Ativo && _context.TarefasMeuDia.Any(td => td.TarefaId == t.Id && td.UsuarioId == usuarioId && td.Ativo && td.Data == hoje))
+                .Where(t => t.Ativo && (
+                    _context.TarefasMeuDia.Any(td => td.TarefaId == t.Id && td.UsuarioId == usuarioId && td.Ativo && td.Data == hoje)
+                    || (t.DataEntrega != null && t.DataEntrega >= MeuDiaPeriodo.InicioHojeUtc && t.DataEntrega < MeuDiaPeriodo.FimHojeUtc
+                        && (t.Projeto.LiderId == usuarioId || t.Projeto.Membros.Any(pm => pm.UsuarioId == usuarioId && pm.Ativo && pm.Status == Modelo.Enums.StatusConvite.Aceito))
+                        && !_context.TarefasMeuDia.Any(td => td.TarefaId == t.Id && td.UsuarioId == usuarioId && td.Data == hoje && !td.Ativo))))
                 .OrderBy(t => t.Ordem)
                 .ToListAsync();
         }
@@ -207,12 +253,14 @@ namespace TesisFlow.Core.Servicos.Tarefas
             var lista = itens.ToList();
             if (lista.Count == 0) return;
 
-            var ids = lista.Select(i => i.Id).ToList();
-            var tarefas = await _context.Tarefas
-                .Where(t => ids.Contains(t.Id))
-                .ToListAsync();
-
-            var tarefaMap = tarefas.ToDictionary(t => t.Id);
+            // Pomelo/MySQL não suporta primitive collection em Contains — buscar individualmente
+            var tarefaMap = new Dictionary<int, Tarefa>();
+            foreach (var item in lista)
+            {
+                if (tarefaMap.ContainsKey(item.Id)) continue;
+                var t = await _context.Tarefas.FindAsync(item.Id);
+                if (t != null) tarefaMap[item.Id] = t;
+            }
 
             foreach (var item in lista)
             {

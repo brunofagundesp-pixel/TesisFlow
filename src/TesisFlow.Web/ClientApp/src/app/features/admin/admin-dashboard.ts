@@ -2,11 +2,13 @@ import { CommonModule } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
+import { MatTooltipModule } from '@angular/material/tooltip';
 import { RouterLink } from '@angular/router';
 import { ApiService } from '../../core/services/api.service';
+import { AuthUrlPipe } from '../../core/auth-url';
 
 type ChartMode = 'bars' | 'pie';
-interface ChartDatum { label: string; value: number; color: string; }
+interface ChartDatum { label: string; value: number; color: string; icone?: string | null; }
 interface DashboardFilters {
   dias: 7 | 30; inicio: string; fim: string; escola: string; projetoId: string;
   usuarioId: string; vinculo: string; status: string; prioridade: string; busca: string;
@@ -19,8 +21,8 @@ interface AdminDashboardData {
   tarefasPorEscola: { escola: string; total: number }[];
   tarefasPorStatus: { status: number; total: number }[];
   tarefasPorPrioridade: { prioridade: number; total: number }[];
-  tarefasPorProjeto: { projetoId: number; projeto: string; total: number }[];
-  tarefasAtencao: { id: number; chave: string | null; titulo: string; projeto: string; escola: string | null; status: number; prioridade: number; dataEntrega: string | null; atrasada: boolean; responsaveis: string[] }[];
+  tarefasPorProjeto: { projetoId: number; projeto: string; icone: string | null; cor: string | null; total: number }[];
+  tarefasAtencao: { id: number; chave: string | null; titulo: string; projeto: string; projetoIcone: string | null; projetoCor: string | null; escola: string | null; status: number; prioridade: number; dataEntrega: string | null; atrasada: boolean; responsaveis: { usuarioId: number; nome: string; foto: string | null }[] }[];
   escolasDisponiveis: string[];
   projetosDisponiveis: { id: number; nome: string }[];
   usuariosDisponiveis: { id: number; nome: string; email: string; ativo: boolean }[];
@@ -28,7 +30,7 @@ interface AdminDashboardData {
 
 @Component({
   selector: 'app-admin-dashboard', standalone: true,
-  imports: [CommonModule, FormsModule, MatIconModule, RouterLink],
+  imports: [CommonModule, FormsModule, MatIconModule, MatTooltipModule, RouterLink, AuthUrlPipe],
   templateUrl: './admin-dashboard.html', styleUrl: './admin-dashboard.scss',
 })
 export class AdminDashboardComponent implements OnInit {
@@ -52,7 +54,7 @@ export class AdminDashboardComponent implements OnInit {
       .map((u, i) => ({ label: u.nome?.trim() || u.email?.trim() || `Usuário #${u.id}`, value: u.comentarios, color: this.cores[i % this.cores.length] }));
     const status = d.tarefasPorStatus.map(s => ({ label: this.nomesStatus[s.status] ?? 'Outro', value: s.total, color: this.cores[(s.status - 1) % this.cores.length] }));
     const prioridades = (d.tarefasPorPrioridade ?? []).map(p => ({ label: this.nomesPrioridade[p.prioridade] ?? 'Outro', value: p.total, color: this.coresPrioridade[p.prioridade] ?? '#438bff' }));
-    const projetos = (d.tarefasPorProjeto ?? []).map((p, i) => ({ label: p.projeto, value: p.total, color: this.cores[i % this.cores.length] }));
+    const projetos = (d.tarefasPorProjeto ?? []).map((p, i) => ({ label: p.projeto, value: p.total, color: this.cores[i % this.cores.length], icone: p.icone }));
     return [
       { key: 'status', title: 'Tarefas por status', icon: 'donut_small', items: status },
       { key: 'priority', title: 'Tarefas por prioridade', icon: 'flag', items: prioridades },
@@ -125,6 +127,9 @@ export class AdminDashboardComponent implements OnInit {
   nomeUsuario(u: AdminDashboardData['tarefasPorUsuario'][number]): string {
     return u.nome?.trim() || u.email?.trim() || `Usuário #${u.id}`;
   }
+  nomesResponsaveis(t: AdminDashboardData['tarefasAtencao'][number]): string {
+    return t.responsaveis.map(r => r.nome).join(', ');
+  }
   largura(valor: number, itens: ChartDatum[]): string {
     const maximo = Math.max(0, ...itens.map(i => i.value));
     return `${maximo ? Math.max(3, valor / maximo * 100) : 0}%`;
@@ -192,7 +197,7 @@ export class AdminDashboardComponent implements OnInit {
         this.labelStatus(t.status),
         t.dataEntrega ? new Date(t.dataEntrega).toLocaleString('pt-BR') : '-',
         t.atrasada ? 'Sim' : 'Não',
-        t.responsaveis.join(', ') || '-'
+        this.nomesResponsaveis(t) || '-'
       ])),
     ];
     const blob = new Blob(['\uFEFF' + linhas.join('\r\n')], { type: 'text/csv;charset=utf-8;' });

@@ -2,7 +2,12 @@
   <div class="modal-header">
     <div class="modal-header-left">
       <span class="modal-task-id">{{ tarefa.chave || ('#' + tarefa.id) }}</span>
-      <span class="modal-task-id">{{ tarefa.projetoNome }}</span>
+      <span class="modal-task-id projeto-nome">
+        @if (tarefa.projetoIcone) {
+          <mat-icon [style.color]="tarefa.projetoCor || null">{{ tarefa.projetoIcone }}</mat-icon>
+        }
+        <span>{{ tarefa.projetoNome }}</span>
+      </span>
     </div>
     <div class="modal-header-right">
       <button mat-icon-button class="modal-calendario" [disabled]="!tarefa.dataEntrega" [matMenuTriggerFor]="calendarioMenu" [matTooltip]="tarefa.dataEntrega ? 'Adicionar ao calendário' : 'Defina uma data de entrega'">
@@ -88,7 +93,7 @@
           }
         </mat-expansion-panel>
 
-        <mat-expansion-panel [expanded]="true" class="anexos-panel" togglePosition="before">
+        <mat-expansion-panel [expanded]="anexosExpandidos" (opened)="anexosExpandidos = true" (closed)="anexosExpandidos = false" class="anexos-panel" togglePosition="before">
           <mat-expansion-panel-header>
             <mat-panel-title>Anexos @if (anexos.length > 0) { <span class="panel-count">{{ anexos.length }}</span> }</mat-panel-title>
           </mat-expansion-panel-header>

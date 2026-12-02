@@ -1,6 +1,24 @@
-export function criarMarcacaoImagemComentario(url: string): string {
+export interface ClassesMarcacaoImagem {
+  pendente: string;
+  imagem: string;
+  remover: string;
+}
+
+export const MARCACAO_IMAGEM_COMENTARIO: ClassesMarcacaoImagem = {
+  pendente: 'comentario-imagem-pendente',
+  imagem: 'comentario-img',
+  remover: 'comentario-imagem-remover',
+};
+
+export const MARCACAO_IMAGEM_DESCRICAO: ClassesMarcacaoImagem = {
+  pendente: 'descricao-imagem-pendente',
+  imagem: 'descricao-img',
+  remover: 'descricao-imagem-remover',
+};
+
+export function criarMarcacaoImagem(url: string, classes: ClassesMarcacaoImagem = MARCACAO_IMAGEM_COMENTARIO): string {
   const wrapper = document.createElement('span');
-  wrapper.className = 'comentario-imagem-pendente';
+  wrapper.className = classes.pendente;
   wrapper.contentEditable = 'false';
   wrapper.style.position = 'relative';
   wrapper.style.display = 'inline-block';
@@ -10,16 +28,17 @@ export function criarMarcacaoImagemComentario(url: string): string {
 
   const imagem = document.createElement('img');
   imagem.src = url;
-  imagem.alt = 'Imagem anexada ao comentário';
+  imagem.alt = 'Imagem anexada';
   imagem.style.display = 'block';
   imagem.style.maxWidth = 'min(240px, 100%)';
   imagem.style.maxHeight = '180px';
   imagem.style.borderRadius = '8px';
   imagem.style.objectFit = 'contain';
+  imagem.style.cursor = 'zoom-in';
 
   const remover = document.createElement('button');
   remover.type = 'button';
-  remover.className = 'comentario-imagem-remover';
+  remover.className = classes.remover;
   remover.setAttribute('aria-label', 'Remover imagem');
   remover.textContent = '×';
   remover.style.position = 'absolute';
@@ -41,11 +60,11 @@ export function criarMarcacaoImagemComentario(url: string): string {
   return wrapper.outerHTML;
 }
 
-export function prepararHtmlComentario(editor: HTMLElement | null): string {
+export function prepararHtmlImagens(editor: HTMLElement | null, classes: ClassesMarcacaoImagem = MARCACAO_IMAGEM_COMENTARIO): string {
   if (!editor) return '';
 
   const copia = editor.cloneNode(true) as HTMLElement;
-  copia.querySelectorAll('.comentario-imagem-pendente').forEach(wrapper => {
+  copia.querySelectorAll(`.${classes.pendente}`).forEach(wrapper => {
     const imagemOriginal = wrapper.querySelector('img');
     if (!imagemOriginal) {
       wrapper.remove();
@@ -55,10 +74,18 @@ export function prepararHtmlComentario(editor: HTMLElement | null): string {
     const imagem = document.createElement('img');
     imagem.src = imagemOriginal.getAttribute('src') || imagemOriginal.src;
     imagem.alt = imagemOriginal.alt;
-    imagem.className = 'comentario-img';
+    imagem.className = classes.imagem;
     imagem.style.maxWidth = '100%';
     imagem.style.borderRadius = '8px';
     wrapper.replaceWith(imagem);
   });
   return copia.innerHTML;
+}
+
+export function criarMarcacaoImagemComentario(url: string): string {
+  return criarMarcacaoImagem(url, MARCACAO_IMAGEM_COMENTARIO);
+}
+
+export function prepararHtmlComentario(editor: HTMLElement | null): string {
+  return prepararHtmlImagens(editor, MARCACAO_IMAGEM_COMENTARIO);
 }

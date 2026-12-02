@@ -69,10 +69,10 @@
             @if (grafico.items.length) {
               @if (modoGrafico() === 'pie') {
                 <div class="pie-content"><div class="pie-chart" [style.background]="gradientePizza(grafico.items)"><div class="pie-hole"><strong>{{ totalItens(grafico.items) }}</strong><span>itens</span></div></div>
-                  <div class="pie-legend">@for (item of grafico.items; track item.label) { <div class="legend-row"><i [style.background]="item.color"></i><span>{{ item.label }}</span><b>{{ item.value }}</b></div> }</div>
+                  <div class="pie-legend">@for (item of grafico.items; track item.label) { <div class="legend-row" [class.legend-row--icone]="item.icone"><i [style.background]="item.color"></i>@if (item.icone) { <mat-icon class="chart-item-icon" [style.color]="item.color">{{ item.icone }}</mat-icon> }<span>{{ item.label }}</span><b>{{ item.value }}</b></div> }</div>
                 </div>
               } @else {
-                <div class="bar-chart">@for (item of grafico.items; track item.label) { <div class="chart-bar-row"><span class="chart-bar-label" [title]="item.label">{{ item.label }}</span><div class="chart-bar-track"><i [style.width]="largura(item.value, grafico.items)" [style.background]="item.color"></i></div><b>{{ item.value }}</b></div> }</div>
+                <div class="bar-chart">@for (item of grafico.items; track item.label) { <div class="chart-bar-row"><span class="chart-bar-label" [title]="item.label">@if (item.icone) { <mat-icon class="chart-item-icon" [style.color]="item.color">{{ item.icone }}</mat-icon> }{{ item.label }}</span><div class="chart-bar-track"><i [style.width]="largura(item.value, grafico.items)" [style.background]="item.color"></i></div><b>{{ item.value }}</b></div> }</div>
               }
             } @else { <p class="chart-empty">Sem dados para este período.</p> }
           </article>
@@ -87,11 +87,30 @@
               <tr>
                 <td><a class="task-link" [routerLink]="['/tarefas', t.chave || t.id]">{{ t.chave || ('#' + t.id) }}</a></td>
                 <td class="task-title-cell" [title]="t.titulo"><a class="task-title-link" [routerLink]="['/tarefas', t.chave || t.id]">{{ t.titulo }}</a></td>
-                <td><strong>{{ t.projeto }}</strong>@if (t.escola) { <small>{{ t.escola }}</small> }</td>
+                <td><strong class="projeto-nome">@if (t.projetoIcone) {<mat-icon [style.color]="t.projetoCor || null">{{ t.projetoIcone }}</mat-icon>}<span>{{ t.projeto }}</span></strong>@if (t.escola) { <small>{{ t.escola }}</small> }</td>
                 <td><span class="prio-pill" [class]="'prio-pill--' + t.prioridade">{{ labelPrioridade(t.prioridade) }}</span></td>
                 <td>{{ labelStatus(t.status) }}</td>
                 <td [class.due-overdue]="t.atrasada">{{ t.dataEntrega ? (t.dataEntrega | date:'dd/MM/yyyy HH:mm') : '—' }}</td>
-                <td>{{ t.responsaveis.join(', ') || '—' }}</td>
+                <td>
+                  @if (t.responsaveis.length) {
+                    <div class="resp-avatares">
+                      @for (r of t.responsaveis.slice(0, 3); track r.usuarioId) {
+                        <div class="resp-avatar" [matTooltip]="r.nome">
+                          @if (r.foto) {
+                            <img class="resp-avatar-img" [src]="r.foto | authUrl" [alt]="r.nome" />
+                          } @else {
+                            {{ r.nome.charAt(0) }}
+                          }
+                        </div>
+                      }
+                      @if (t.responsaveis.length > 3) {
+                        <span class="resp-avatar-count" [matTooltip]="nomesResponsaveis(t)">+{{ t.responsaveis.length - 3 }}</span>
+                      }
+                    </div>
+                  } @else {
+                    —
+                  }
+                </td>
               </tr>
             }
           </tbody></table></div>

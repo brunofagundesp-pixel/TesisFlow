@@ -9,7 +9,12 @@
   } @else {
     <div class="page-header">
       <div class="breadcrumb">
-        <a [routerLink]="['/projetos', tarefa.projetoId, 'kanban']">{{ tarefa.projetoNome }}</a>
+        <a class="projeto-nome" [routerLink]="['/projetos', tarefa.projetoId, 'kanban']">
+          @if (tarefa.projetoIcone) {
+            <mat-icon [style.color]="tarefa.projetoCor || null">{{ tarefa.projetoIcone }}</mat-icon>
+          }
+          <span>{{ tarefa.projetoNome }}</span>
+        </a>
         <span class="breadcrumb-sep">/</span>
         <span class="breadcrumb-current">{{ tarefa.chave }}</span>
       </div>
@@ -50,7 +55,7 @@
           }
         </mat-expansion-panel>
 
-        <mat-expansion-panel [expanded]="true" class="anexos-panel" togglePosition="before">
+        <mat-expansion-panel [expanded]="anexosExpandidos" (opened)="anexosExpandidos = true" (closed)="anexosExpandidos = false" class="anexos-panel" togglePosition="before">
           <mat-expansion-panel-header><mat-panel-title>Anexos @if(anexos.length>0){<span class="panel-count">{{anexos.length}}</span>}</mat-panel-title></mat-expansion-panel-header>
           <div class="anexos-list">
             @for(a of anexos; track a.id){
@@ -94,7 +99,7 @@
           <div class="info-group"><span class="info-label">Escola</span><div class="sidebar-field"><app-colegio-select formControlName="colegio" appearance="fill" [hideLabel]="true"></app-colegio-select></div></div>
           <div class="info-group"><span class="info-label">Nome do contato</span><mat-form-field appearance="fill" class="sidebar-field"><input matInput formControlName="contatoNome" placeholder="Com quem foi falado"></mat-form-field></div>
           <div class="info-group"><span class="info-label">Data de entrega</span><input class="data-entrega-input" type="datetime-local" formControlName="dataEntrega">@if(tarefa.dataEntrega){<button type="button" class="calendario-btn" (click)="adicionarAoCalendario()" title="Adicionar ao calendário"><mat-icon>event</mat-icon><span>Adicionar ao calendário</span></button>}</div>
-          <div class="info-group info-readonly"><span class="info-label">Projeto</span><span class="info-value"><a [routerLink]="['/projetos',tarefa.projetoId,'kanban']">{{tarefa.projetoNome}}</a></span></div>
+          <div class="info-group info-readonly"><span class="info-label">Projeto</span><span class="info-value"><a class="projeto-nome" [routerLink]="['/projetos',tarefa.projetoId,'kanban']">@if (tarefa.projetoIcone) {<mat-icon [style.color]="tarefa.projetoCor || null">{{tarefa.projetoIcone}}</mat-icon>}<span>{{tarefa.projetoNome}}</span></a></span></div>
           <div class="info-group info-readonly"><span class="info-label">Criado por</span><span class="info-value">{{tarefa.criadorNome}}</span></div>
           <div class="info-group info-readonly"><span class="info-label">Data criacao</span><span class="info-value">{{tarefa.dataCriacao|date:'dd/MM/yyyy'}}</span></div>
         </form>

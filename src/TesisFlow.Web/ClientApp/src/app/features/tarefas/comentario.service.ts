@@ -11,6 +11,15 @@ export class ComentarioService {
     return this.api.get<ComentarioRecente[]>(`Comentarios/recentes?take=${take}`);
   }
 
+  caixaDeEntrada(opcoes: CaixaEntradaOpcoes = {}): Observable<CaixaEntradaComentarios> {
+    const params = new URLSearchParams();
+    params.set('skip', String(opcoes.skip ?? 0));
+    params.set('take', String(opcoes.take ?? 20));
+    if (opcoes.interacao) params.set('interacao', opcoes.interacao);
+    if (opcoes.tarefa) params.set('tarefa', opcoes.tarefa);
+    return this.api.get<CaixaEntradaComentarios>(`Comentarios/caixa-de-entrada?${params.toString()}`);
+  }
+
   listar(tarefaId: number, skip = 0, take = 10): Observable<{ comentarios: Comentario[]; temMais: boolean }> {
     return this.api.get<{ comentarios: Comentario[]; temMais: boolean }>(`Comentarios/tarefa/${tarefaId}?skip=${skip}&take=${take}`);
   }
@@ -40,6 +49,56 @@ export class ComentarioService {
   }
 }
 
+export type FiltroInteracao = 'mencoes' | 'respostas' | 'aguardando';
+export type FiltroTarefa = 'recentes' | 'anexos';
+
+export interface CaixaEntradaOpcoes {
+  skip?: number;
+  take?: number;
+  interacao?: FiltroInteracao | null;
+  tarefa?: FiltroTarefa | null;
+}
+
+export interface CaixaEntradaContagens {
+  mencoes: number;
+  respostas: number;
+  aguardando: number;
+  recentes: number;
+  comAnexos: number;
+  total: number;
+}
+
+export interface ComentarioCaixa {
+  id: number;
+  texto: string;
+  tarefaId: number;
+  usuarioId: number;
+  usuarioNome: string;
+  usuarioFoto?: string | null;
+  dataCriacao: string;
+  comentarioPaiId?: number | null;
+  paiTexto?: string | null;
+  paiAutorNome?: string | null;
+  tarefaChave?: string | null;
+  tarefaTitulo: string;
+  colegioNome?: string | null;
+  projetoNome: string;
+  projetoIcone?: string | null;
+  projetoCor?: string | null;
+  projetoId: number;
+  membros: { usuarioId: number; usuarioNome: string; usuarioFoto?: string }[];
+  mencionouVoce: boolean;
+  respondeuAoSeuComentario: boolean;
+  comentouNaSuaTarefa: boolean;
+  temAnexo: boolean;
+}
+
+export interface CaixaEntradaComentarios {
+  itens: ComentarioCaixa[];
+  temMais: boolean;
+  contagens: CaixaEntradaContagens;
+}
+
 export interface ComentarioRecente {
   id: number;
   texto: string;
@@ -49,6 +108,7 @@ export interface ComentarioRecente {
   dataCriacao: string;
   tarefaChave?: string;
   tarefaTitulo: string;
+  colegioNome?: string | null;
   projetoNome: string;
   projetoId: number;
   membros: { usuarioId: number; usuarioNome: string; usuarioFoto?: string }[];

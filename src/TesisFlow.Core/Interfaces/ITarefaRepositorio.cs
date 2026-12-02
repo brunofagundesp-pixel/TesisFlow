@@ -1,3 +1,4 @@
+using TesisFlow.Modelo.DTOs;
 using TesisFlow.Modelo.Entidades;
 using TesisFlow.Modelo.Enums;
 
@@ -25,5 +26,6 @@ namespace TesisFlow.Core.Interfaces
         Task RestaurarAsync(int id);
         Task ExcluirDefinitivamenteAsync(int id);
         Task<int> LimparLixeiraAsync(DateTime limite);
+        Task<IEnumerable<TarefaDashboardDTO>> ObterParaDashboardAsync(int usuarioId);
     }
 }

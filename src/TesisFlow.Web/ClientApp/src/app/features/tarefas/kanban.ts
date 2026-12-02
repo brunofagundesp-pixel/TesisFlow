@@ -747,12 +747,17 @@ export class KanbanComponent implements OnInit, OnDestroy {
       );
       const tarefa = event.container.data[event.currentIndex];
       tarefa.status = novoStatus;
+      tarefa.ordem = event.currentIndex;
 
       if (novoStatus === StatusTarefa.Feito) {
         this.dispararConfetti();
       }
 
-      this.coletarOrdens(event.container.data, novoStatus, itens);
+      // Sempre inclui a tarefa movida com o novo status, mesmo que ordem===índice
+      itens.push({ id: tarefa.id, status: novoStatus, ordem: event.currentIndex, usuarioId: this.auth.usuario()?.id });
+
+      // Ajusta as demais tarefas da coluna destino que foram deslocadas (pulando a já incluída)
+      this.coletarOrdens(event.container.data, novoStatus, itens, tarefa.id);
 
       const statusOrigem = event.previousContainer.data.length > 0
         ? event.previousContainer.data[0].status
@@ -771,8 +776,9 @@ export class KanbanComponent implements OnInit, OnDestroy {
     }
   }
 
-  private coletarOrdens(tarefas: Tarefa[], status: StatusTarefa, itens: TarefaMove[]) {
+  private coletarOrdens(tarefas: Tarefa[], status: StatusTarefa, itens: TarefaMove[], skipId?: number) {
     tarefas.forEach((t, i) => {
+      if (t.id === skipId) return;
       if (t.ordem !== i) {
         t.ordem = i;
         itens.push({ id: t.id, status, ordem: i, usuarioId: this.auth.usuario()?.id });
@@ -982,7 +988,10 @@ export class KanbanComponent implements OnInit, OnDestroy {
     };
 
     this.tarefaService.atualizar(tarefa.id, dto).subscribe({
-      next: () => this.cdr.detectChanges(),
+      next: () => {
+        this.cdr.detectChanges();
+        this.meuDiaService.recarregar();
+      },
       error: () => {
         tarefa.prioridade = anterior;
         this.cdr.detectChanges();
@@ -1033,7 +1042,10 @@ export class KanbanComponent implements OnInit, OnDestroy {
 
       const dto: TarefaSave = { ...this.montarDto(tarefa), dataEntrega: iso ?? undefined };
       this.tarefaService.atualizar(tarefa.id, dto).subscribe({
-        next: () => { if (this.projeto) this.carregarTarefas(this.projeto.id); },
+        next: () => {
+          if (this.projeto) this.carregarTarefas(this.projeto.id);
+          this.meuDiaService.recarregar();
+        },
         error: () => this.snackbar.open('Não foi possível mover a tarefa.', 'OK', { duration: 3000 }),
       });
     });
@@ -1046,7 +1058,10 @@ export class KanbanComponent implements OnInit, OnDestroy {
 
     const dto: TarefaSave = { ...this.montarDto(tarefa), dataEntrega: undefined };
     this.tarefaService.atualizar(tarefa.id, dto).subscribe({
-      next: () => { if (this.projeto) this.carregarTarefas(this.projeto.id); },
+      next: () => {
+        if (this.projeto) this.carregarTarefas(this.projeto.id);
+        this.meuDiaService.recarregar();
+      },
       error: () => this.snackbar.open('Não foi possível mover a tarefa.', 'OK', { duration: 3000 }),
     });
   }
@@ -1076,7 +1091,10 @@ export class KanbanComponent implements OnInit, OnDestroy {
     };
 
     this.tarefaService.atualizar(tarefa.id, dto).subscribe({
-      next: () => this.cdr.detectChanges(),
+      next: () => {
+        this.cdr.detectChanges();
+        this.meuDiaService.recarregar();
+      },
       error: () => {
         tarefa.dataEntrega = anterior;
         this.cdr.detectChanges();
@@ -1176,6 +1194,7 @@ export class KanbanComponent implements OnInit, OnDestroy {
 
       this.tarefaService.criar(result).subscribe({
         next: (criada) => {
+          this.meuDiaService.recarregar();
           // substitui o placeholder pela tarefa real retornada da API
           this.tarefaService.obter(criada.id).subscribe({
             next: (tarefaCompleta) => {
@@ -1228,6 +1247,8 @@ export class KanbanComponent implements OnInit, OnDestroy {
         };
         this.tarefaService.atualizar(tarefa.id, dto).subscribe({
           next: () => {
+            // a data de entrega pode ter mudado, o que altera o Meu dia
+            this.meuDiaService.recarregar();
             // busca só a tarefa atualizada, sem recarregar o projeto inteiro
             this.tarefaService.obter(tarefa.id).subscribe({
               next: (atualizada) => {

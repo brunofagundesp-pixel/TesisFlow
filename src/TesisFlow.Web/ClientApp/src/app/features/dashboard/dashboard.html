@@ -31,143 +31,286 @@
     <div class="page-header">
       <div>
         <h1>Para voce</h1>
-        <span>Tarefas atribuidas a voce em todos os projetos</span>
+        <span>{{ aba === 'tarefas' ? 'Tarefas atribuidas a voce em todos os projetos' : 'Mencoes, respostas e comentarios nas suas tarefas dos ultimos 7 dias' }}</span>
       </div>
+    </div>
+
+    <div class="dashboard-tabs" role="tablist">
+      <button type="button" role="tab" class="dashboard-tab" [class.dashboard-tab--ativo]="aba === 'tarefas'" [attr.aria-selected]="aba === 'tarefas'" (click)="mudarAba('tarefas')">
+        <mat-icon>task_alt</mat-icon>
+        <span>Tarefas</span>
+      </button>
+      <button type="button" role="tab" class="dashboard-tab" [class.dashboard-tab--ativo]="aba === 'comentarios'" [attr.aria-selected]="aba === 'comentarios'" (click)="mudarAba('comentarios')">
+        <mat-icon>forum</mat-icon>
+        <span>Comentarios</span>
+        @if (contagens.total) {
+          <span class="dashboard-tab-count">{{ contagens.total }}</span>
+        }
+      </button>
     </div>
   </div>
 
   <div class="dashboard-body">
-    <div class="dashboard-main">
-      @if (carregando) {
-        <div class="skeleton-groups">
-          @for (i of [1,2,3,4]; track i) {
-            <div class="skeleton-group">
-              <div class="skeleton-group-header">
-                <div class="skeleton-group-icon"></div>
-                <div class="skeleton-group-title"></div>
-              </div>
-              <div class="skeleton-group-list">
-                <div class="skeleton-task"></div>
-                <div class="skeleton-task w-80"></div>
-                <div class="skeleton-task w-60"></div>
-              </div>
-            </div>
-          }
-        </div>
-      } @else if (tarefasAgrupadas.length === 0) {
-        <div class="empty">
-          <mat-icon>inbox</mat-icon>
-          <h3>Nenhuma tarefa para voce</h3>
-          <p>Voce nao tem tarefas atribuidas no momento.</p>
-        </div>
-      } @else {
-        <div class="projetos-grid">
-          @for (grupo of tarefasAgrupadas; track grupo.projetoId) {
-            <div class="projeto-group">
-              <div class="projeto-group-header">
-                <span class="projeto-group-icone">{{ grupo.projetoNome.charAt(0) }}</span>
-                <h3>{{ grupo.projetoNome }}</h3>
-                <span class="projeto-group-count">{{ grupo.tarefas.length }}</span>
-              </div>
-              <div class="tarefas-mini-list">
-                @for (t of grupo.tarefas; track t.id) {
-                  <div class="tarefa-mini-item" (click)="abrirTarefa(t)">
-                    <mat-icon class="mini-tipo-icon" [style.color]="t.categoriaCor">{{ t.categoriaIcone }}</mat-icon>
-                    <a class="mini-chave chave-link" [routerLink]="['/tarefas', t.chave]">{{ t.chave }}</a>
-                    <span class="mini-titulo">{{ t.titulo }}</span>
-                    @if (souResponsavel(t)) {
-                      <button class="mini-meu-dia" [class.mini-meu-dia--ativo]="temMeuDia(t)" [matTooltip]="temMeuDia(t) ? 'Remover do Meu dia' : 'Adicionar ao Meu dia'" (click)="$event.stopPropagation(); alternarMeuDia(t)">
-                        <mat-icon>{{ temMeuDia(t) ? 'wb_sunny' : 'light_mode' }}</mat-icon>
-                      </button>
-                    }
-                    <button type="button" class="mini-status" [class]="'s-' + t.status" (click)="$event.stopPropagation(); toggleStatusMenu($event, t)">
-                      <mat-icon class="mini-status-icon">{{ statusIcone(t.status) }}</mat-icon>
-                      <span>{{ statusLabel(t.status) }}</span>
-                    </button>
-                    @if (statusMenu?.id === t.id) {
-                      <div class="status-dropdown" (click)="$event.stopPropagation()" [style.top.px]="statusMenuPos.top" [style.left.px]="statusMenuPos.left">
-                        @for (entry of statusEntries; track entry[0]) {
-                          <div class="status-dropdown-item" [class]="'s-item-' + entry[0]" (click)="alterarStatus(t, entry[0]); statusMenu = null">
-                            <mat-icon>{{ statusIcone(entry[0]) }}</mat-icon>
-                            <span>{{ entry[1] }}</span>
-                          </div>
-                        }
-                      </div>
-                    }
-                  </div>
-                }
-              </div>
-            </div>
-          }
-        </div>
-      }
-    </div>
-
-    <aside class="dashboard-sidebar">
-      <section class="dashboard-panel foco-panel">
-      <div class="meu-dia-header">
-        <mat-icon class="meu-dia-header-icon">wb_sunny</mat-icon>
-        <h2>Seu foco hoje</h2>
-        <span class="meu-dia-count">{{ meuDiaService.count() }}</span>
-      </div>
-
-      @if (meuDiaService.count() > 0) {
-        <div class="meu-dia-list">
-          @for (t of meuDiaTarefas.slice(0, 3); track t.id) {
-            <div class="meu-dia-card" (click)="abrirTarefa(t)">
-              <div class="meu-dia-info">
-                <span class="meu-dia-titulo">{{ t.titulo }}</span>
-                <span class="meu-dia-projeto">{{ t.projetoNome }} · {{ t.chave }}</span>
-              </div>
-            </div>
-          }
-        </div>
-        <button mat-stroked-button class="foco-hoje-ver" routerLink="/meu-dia">
-          Ver meu dia
-          <mat-icon>arrow_forward</mat-icon>
-        </button>
-      } @else {
-        <div class="meu-dia-vazio">
-          <mat-icon>light_mode</mat-icon>
-          <p>Nenhuma tarefa no Meu dia</p>
-          <span>Clique no sol em uma tarefa para focar nela hoje</span>
-        </div>
-      }
-
-      </section>
-      <section class="dashboard-panel comentarios-recentes">
-        <div class="meu-dia-header comentarios-recentes-header">
-          <mat-icon class="comentarios-recentes-icon">forum</mat-icon>
-          <h2>Comentários recentes</h2>
-          <span class="meu-dia-count">{{ comentariosRecentes.length }}</span>
-        </div>
-        @if (comentariosRecentes.length) {
-          <div class="comentarios-recentes-lista">
-            @for (c of comentariosRecentes; track c.id) {
-              <article class="comentario-recente">
-                <span class="comentario-recente-topo"><strong>{{ c.usuarioNome }}</strong><time>{{ c.dataCriacao | date:'dd/MM HH:mm' }}</time></span>
-                <span class="comentario-recente-texto" (click)="abrirImagemComentario($event)" [innerHTML]="htmlComentario(c.texto)"></span>
-                <div class="comentario-recente-rodape">
-                  <button class="comentario-tarefa-link" type="button" (click)="abrirComentario(c)">{{ c.tarefaChave }}</button>
-                  <button class="comentario-responder-btn" type="button" (click)="iniciarResposta(c, $event)"><mat-icon>reply</mat-icon> Responder</button>
+    @if (aba === 'tarefas') {
+      <div class="dashboard-main">
+        @if (carregando) {
+          <div class="skeleton-groups">
+            @for (i of [1,2,3,4]; track i) {
+              <div class="skeleton-group">
+                <div class="skeleton-group-header">
+                  <div class="skeleton-group-icon"></div>
+                  <div class="skeleton-group-title"></div>
                 </div>
-                @if (respondendoComentarioId === c.id) {
-                  <div class="comentario-resposta-rapida" (click)="$event.stopPropagation()">
-                    <textarea [(ngModel)]="respostaTexto" (input)="onRespostaInput($event)" placeholder="Escreva uma resposta... Use @ para mencionar"></textarea>
-                    <app-mencao-dropdown [membros]="c.membros" [termo]="mencaoTermoResposta" [visivel]="mostrarMencoesResposta" (selecionado)="selecionarMencaoResposta($event)"></app-mencao-dropdown>
-                    <div class="comentario-resposta-acoes">
-                      <span>A resposta ficará na conversa da tarefa.</span>
-                      <button type="button" (click)="enviarRespostaRapida(c, $event)" [disabled]="enviandoResposta || !respostaTexto.trim()">{{ enviandoResposta ? 'Enviando...' : 'Enviar' }}</button>
-                    </div>
-                  </div>
-                }
-              </article>
+                <div class="skeleton-group-list">
+                  <div class="skeleton-task"></div>
+                  <div class="skeleton-task w-80"></div>
+                  <div class="skeleton-task w-60"></div>
+                </div>
+              </div>
             }
           </div>
+        } @else if (tarefasAgrupadas.length === 0) {
+          <div class="empty">
+            <mat-icon>inbox</mat-icon>
+            <h3>Nenhuma tarefa para voce</h3>
+            <p>Voce nao tem tarefas atribuidas no momento.</p>
+          </div>
         } @else {
-          <p class="comentarios-recentes-vazio">Nenhum comentário recente nas suas tarefas.</p>
+          <div class="projetos-grid">
+            @for (grupo of tarefasAgrupadas; track grupo.projetoId) {
+              <div class="projeto-group">
+                <div class="projeto-group-header">
+                  <span class="projeto-group-icone" [style.color]="grupo.projetoCor || null">
+                    @if (grupo.projetoIcone) {
+                      <mat-icon>{{ grupo.projetoIcone }}</mat-icon>
+                    } @else {
+                      {{ grupo.projetoNome.charAt(0) }}
+                    }
+                  </span>
+                  <h3>{{ grupo.projetoNome }}</h3>
+                  <span class="projeto-group-count">{{ grupo.tarefas.length }}</span>
+                </div>
+                <div class="tarefas-mini-list">
+                  @for (t of grupo.tarefas; track t.id) {
+                    <div class="tarefa-mini-item" (click)="abrirTarefa(t)">
+                      <mat-icon class="mini-tipo-icon" [style.color]="t.categoriaCor">{{ t.categoriaIcone }}</mat-icon>
+                      <a class="mini-chave chave-link" [routerLink]="['/tarefas', t.chave]">{{ t.chave }}</a>
+                      <span class="mini-titulo">{{ t.titulo }}</span>
+                      @if (souResponsavel(t)) {
+                        <button class="mini-meu-dia" [class.mini-meu-dia--ativo]="temMeuDia(t)" [matTooltip]="temMeuDia(t) ? 'Remover do Meu dia' : 'Adicionar ao Meu dia'" (click)="$event.stopPropagation(); alternarMeuDia(t)">
+                          <mat-icon>{{ temMeuDia(t) ? 'wb_sunny' : 'light_mode' }}</mat-icon>
+                        </button>
+                      }
+                      <button type="button" class="mini-status" [class]="'s-' + t.status" (click)="$event.stopPropagation(); toggleStatusMenu($event, t)">
+                        <mat-icon class="mini-status-icon">{{ statusIcone(t.status) }}</mat-icon>
+                        <span>{{ statusLabel(t.status) }}</span>
+                      </button>
+                      @if (statusMenu?.id === t.id) {
+                        <div class="status-dropdown" (click)="$event.stopPropagation()" [style.top.px]="statusMenuPos.top" [style.left.px]="statusMenuPos.left">
+                          @for (entry of statusEntries; track entry[0]) {
+                            <div class="status-dropdown-item" [class]="'s-item-' + entry[0]" (click)="alterarStatus(t, entry[0]); statusMenu = null">
+                              <mat-icon>{{ statusIcone(entry[0]) }}</mat-icon>
+                              <span>{{ entry[1] }}</span>
+                            </div>
+                          }
+                        </div>
+                      }
+                    </div>
+                  }
+                </div>
+              </div>
+            }
+          </div>
         }
-      </section>
-    </aside>
+      </div>
+
+      <aside class="dashboard-sidebar">
+        <section class="dashboard-panel foco-panel">
+        <div class="meu-dia-header">
+          <mat-icon class="meu-dia-header-icon">wb_sunny</mat-icon>
+          <h2>Seu foco hoje</h2>
+          <span class="meu-dia-count">{{ meuDiaService.count() }}</span>
+        </div>
+
+        @if (meuDiaService.count() > 0) {
+          <div class="meu-dia-list">
+            @for (t of meuDiaTarefas.slice(0, 3); track t.id) {
+              <div class="meu-dia-card" (click)="abrirTarefa(t)">
+                <div class="meu-dia-info">
+                  <span class="meu-dia-titulo">{{ t.titulo }}</span>
+                  <span class="meu-dia-projeto projeto-nome">
+                    @if (t.projetoIcone) {
+                      <mat-icon [style.color]="t.projetoCor || null">{{ t.projetoIcone }}</mat-icon>
+                    }
+                    <span>{{ t.projetoNome }} · {{ t.chave }}</span>
+                  </span>
+                </div>
+              </div>
+            }
+          </div>
+          <button mat-stroked-button class="foco-hoje-ver" routerLink="/meu-dia">
+            Ver meu dia
+            <mat-icon>arrow_forward</mat-icon>
+          </button>
+        } @else {
+          <div class="meu-dia-vazio">
+            <mat-icon>light_mode</mat-icon>
+            <p>Nenhuma tarefa no Meu dia</p>
+            <span>Clique no sol em uma tarefa para focar nela hoje</span>
+          </div>
+        }
+
+        </section>
+      </aside>
+    } @else {
+      <div class="dashboard-main dashboard-main--comentarios">
+        <div class="comentarios-coluna">
+          @if (carregando || carregandoComentarios) {
+            <div class="skeleton-comentarios">
+              @for (i of [1,2,3,4]; track i) {
+                <div class="skeleton-comentario"></div>
+              }
+            </div>
+          } @else if (comentariosRecentes.length === 0) {
+            <div class="empty comentarios-vazio">
+              <div class="comentarios-vazio-icone"><mat-icon>forum</mat-icon></div>
+              @if (temFiltroAtivo()) {
+                <h3>Nenhum comentario com esses filtros</h3>
+                <p>Filtros ativos: <strong>{{ descricaoFiltros() }}</strong></p>
+                <button type="button" class="comentarios-vazio-limpar" (click)="limparFiltros()">
+                  <mat-icon>filter_alt_off</mat-icon>
+                  Limpar filtros
+                </button>
+              } @else {
+                <h3>Nenhum comentario para voce</h3>
+                <p>Ninguem mencionou voce nem comentou nas suas tarefas nos ultimos 7 dias.</p>
+              }
+            </div>
+          } @else {
+            <div class="comentarios-lista">
+              @for (c of comentariosRecentes; track c.id) {
+                <article class="comentario-card">
+                  <div class="comentario-card-topo">
+                    <span class="comentario-avatar">
+                      @if (c.usuarioFoto) {
+                        <img [src]="c.usuarioFoto | authUrl" alt="" />
+                      } @else {
+                        {{ c.usuarioNome.charAt(0) }}
+                      }
+                    </span>
+                    <div class="comentario-meta">
+                      <span class="comentario-autor">{{ c.usuarioNome }}</span>
+                      <span class="comentario-contexto">
+                        <span class="comentario-projeto">
+                          @if (c.projetoIcone) {
+                            <mat-icon [style.color]="c.projetoCor || null">{{ c.projetoIcone }}</mat-icon>
+                          } @else {
+                            <span class="comentario-projeto-inicial" [style.color]="c.projetoCor || null">{{ c.projetoNome.charAt(0) }}</span>
+                          }
+                          {{ c.projetoNome }}
+                        </span>
+                        @if (c.colegioNome) {
+                          <span class="comentario-colegio"><mat-icon>school</mat-icon>{{ c.colegioNome }}</span>
+                        }
+                      </span>
+                    </div>
+                    <time class="comentario-data">{{ c.dataCriacao | date:'dd/MM HH:mm' }}</time>
+                  </div>
+
+                  @if (c.respondeuAoSeuComentario && c.paiTexto) {
+                    <blockquote class="comentario-citacao">
+                      <span class="comentario-citacao-rotulo">Seu comentario</span>
+                      <span class="comentario-citacao-texto">{{ resumoComentario(c.paiTexto) }}</span>
+                    </blockquote>
+                  }
+
+                  <span class="comentario-card-texto" (click)="abrirImagemComentario($event, c)" [innerHTML]="htmlComentario(c.texto)"></span>
+
+                  <div class="comentario-card-rodape">
+                    <button class="comentario-tarefa-link" type="button" (click)="abrirComentario(c)">
+                      <mat-icon>task_alt</mat-icon>
+                      <strong>{{ c.tarefaChave || ('#' + c.tarefaId) }}</strong>
+                      <span class="comentario-tarefa-titulo">{{ c.tarefaTitulo }}</span>
+                    </button>
+                    <button class="comentario-responder-btn" type="button" (click)="iniciarResposta(c, $event)"><mat-icon>reply</mat-icon> Responder</button>
+                  </div>
+
+                  @if (respondendoComentarioId === c.id) {
+                    <div class="comentario-resposta-rapida" (click)="$event.stopPropagation()">
+                      <textarea [(ngModel)]="respostaTexto" (input)="onRespostaInput($event)" placeholder="Escreva uma resposta... Use @ para mencionar"></textarea>
+                      <app-mencao-dropdown [membros]="c.membros" [termo]="mencaoTermoResposta" [visivel]="mostrarMencoesResposta" (selecionado)="selecionarMencaoResposta($event)"></app-mencao-dropdown>
+                      <div class="comentario-resposta-acoes">
+                        <span>A resposta ficara na conversa da tarefa.</span>
+                        <button type="button" (click)="enviarRespostaRapida(c, $event)" [disabled]="enviandoResposta || !respostaTexto.trim()">{{ enviandoResposta ? 'Enviando...' : 'Enviar' }}</button>
+                      </div>
+                    </div>
+                  }
+                </article>
+              }
+            </div>
+
+            @if (temMaisComentarios) {
+              <button mat-stroked-button class="comentarios-carregar-mais" (click)="carregarMaisComentarios()" [disabled]="carregandoMaisComentarios">
+                <mat-icon>expand_more</mat-icon>
+                {{ carregandoMaisComentarios ? 'Carregando...' : 'Carregar mais' }}
+              </button>
+            }
+          }
+        </div>
+
+        <aside class="comentarios-filtros">
+          <section class="filtro-card">
+            <header class="filtro-card-header">
+              <mat-icon>alternate_email</mat-icon>
+              <h3>Suas interacoes</h3>
+            </header>
+
+            <button type="button" class="filtro-opcao" [class.filtro-opcao--ativo]="filtroInteracao === 'mencoes'" [attr.aria-pressed]="filtroInteracao === 'mencoes'" (click)="selecionarInteracao('mencoes')">
+              <mat-icon>alternate_email</mat-icon>
+              <span class="filtro-rotulo">Mencoes a voce</span>
+              <span class="filtro-contagem">{{ contagens.mencoes }}</span>
+            </button>
+
+            <button type="button" class="filtro-opcao" [class.filtro-opcao--ativo]="filtroInteracao === 'respostas'" [attr.aria-pressed]="filtroInteracao === 'respostas'" (click)="selecionarInteracao('respostas')">
+              <mat-icon>reply</mat-icon>
+              <span class="filtro-rotulo">Respostas aos seus comentarios</span>
+              <span class="filtro-contagem">{{ contagens.respostas }}</span>
+            </button>
+
+            <button type="button" class="filtro-opcao" [class.filtro-opcao--ativo]="filtroInteracao === 'aguardando'" [attr.aria-pressed]="filtroInteracao === 'aguardando'" (click)="selecionarInteracao('aguardando')">
+              <mat-icon>hourglass_empty</mat-icon>
+              <span class="filtro-rotulo">Aguardando sua atencao</span>
+              <span class="filtro-contagem">{{ contagens.aguardando }}</span>
+            </button>
+          </section>
+
+          <section class="filtro-card">
+            <header class="filtro-card-header">
+              <mat-icon>tune</mat-icon>
+              <h3>Outros filtros</h3>
+            </header>
+
+            <button type="button" class="filtro-opcao" [class.filtro-opcao--ativo]="filtroTarefa === 'recentes'" [attr.aria-pressed]="filtroTarefa === 'recentes'" (click)="selecionarTarefa('recentes')">
+              <mat-icon>schedule</mat-icon>
+              <span class="filtro-rotulo">Ultimas 24 horas</span>
+              <span class="filtro-contagem">{{ contagens.recentes }}</span>
+            </button>
+
+            <button type="button" class="filtro-opcao" [class.filtro-opcao--ativo]="filtroTarefa === 'anexos'" [attr.aria-pressed]="filtroTarefa === 'anexos'" (click)="selecionarTarefa('anexos')">
+              <mat-icon>image</mat-icon>
+              <span class="filtro-rotulo">Com anexos</span>
+              <span class="filtro-contagem">{{ contagens.comAnexos }}</span>
+            </button>
+          </section>
+
+          @if (temFiltroAtivo()) {
+            <button type="button" class="filtro-limpar" (click)="limparFiltros()">
+              <mat-icon>filter_alt_off</mat-icon>
+              Limpar filtros
+            </button>
+          }
+        </aside>
+      </div>
+    }
   </div>
 </div>

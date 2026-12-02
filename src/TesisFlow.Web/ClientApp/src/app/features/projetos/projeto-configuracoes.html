@@ -5,7 +5,12 @@
       Voltar para o projeto
     </a>
     <h1>Configurações do projeto</h1>
-    <span>{{ projetoNome }}</span>
+    <span class="projeto-nome">
+      @if (projeto?.icone) {
+        <mat-icon [style.color]="cor">{{ projeto!.icone }}</mat-icon>
+      }
+      <span>{{ projetoNome }}</span>
+    </span>
   </div>
 
   <div class="config-layout">

@@ -48,6 +48,11 @@ namespace TesisFlow.Core.Servicos.Tarefas
             return tarefas.Select(MapToDTO);
         }
 
+        public async Task<IEnumerable<TarefaDashboardDTO>> ObterParaDashboardAsync(int usuarioId)
+        {
+            return await _repositorio.ObterParaDashboardAsync(usuarioId);
+        }
+
         public async Task<IEnumerable<TarefaDTO>> ObterPorMeuDiaAsync(int usuarioId)
         {
             var tarefas = await _repositorio.ObterPorMeuDiaAsync(usuarioId);
@@ -81,6 +86,8 @@ namespace TesisFlow.Core.Servicos.Tarefas
             Ordem = t.Ordem,
             ProjetoId = t.ProjetoId,
             ProjetoNome = t.Projeto?.Nome ?? string.Empty,
+            ProjetoIcone = t.Projeto?.Icone,
+            ProjetoCor = t.Projeto?.Cor,
             SprintId = t.SprintId,
             SprintNome = t.Sprint?.Nome,
             Responsaveis = t.TarefaResponsaveis

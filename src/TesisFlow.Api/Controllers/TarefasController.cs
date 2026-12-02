@@ -73,6 +73,13 @@ namespace TesisFlow.Api.Controllers
             return Ok(tarefas);
         }
 
+        [HttpGet("dashboard")]
+        public async Task<IActionResult> GetDashboard()
+        {
+            var tarefas = await _consultar.ObterParaDashboardAsync(UsuarioAtual());
+            return Ok(tarefas);
+        }
+
         [HttpGet("meu-dia")]
         public async Task<IActionResult> GetMeuDia()
         {

@@ -339,6 +339,7 @@ export class AppLayoutComponent implements OnInit, OnDestroy {
         dataEntrega: result.dataEntrega ?? null,
       };
       this.tarefaService.atualizar(tarefa.id, dto).subscribe({
+        next: () => this.meuDiaService.recarregar(),
         error: err => console.error('Erro ao salvar:', err),
       });
     });
@@ -464,13 +465,19 @@ export class AppLayoutComponent implements OnInit, OnDestroy {
         this.tarefaService.criar(result).subscribe({
           next: tarefa => {
             const estavaNoMeuDia = this.router.url.startsWith('/meu-dia');
-            if (estavaNoMeuDia) {
-              const usuarioId = this.auth.usuario()?.id;
-              if (usuarioId) this.tarefaService.alternarMeuDia(tarefa.id, usuarioId).subscribe({
+            const usuarioId = this.auth.usuario()?.id;
+            // tarefas com entrega hoje entram no Meu dia sozinhas, sem precisar alternar
+            const venceHoje = !!result.dataEntrega && new Date(result.dataEntrega).toDateString() === new Date().toDateString();
+
+            if (estavaNoMeuDia && usuarioId && !venceHoje) {
+              this.tarefaService.alternarMeuDia(tarefa.id, usuarioId).subscribe({
                 next: () => this.meuDiaService.recarregar(),
                 error: () => this.meuDiaService.recarregar(),
               });
+            } else {
+              this.meuDiaService.recarregar();
             }
+
             if (!estavaNoMeuDia) this.router.navigate(['/projetos', result.projetoId, 'kanban']);
           },
           error: err => console.error('Erro ao criar tarefa:', err),

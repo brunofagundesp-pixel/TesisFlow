@@ -102,13 +102,13 @@ public class AdministracaoController : ControllerBase
             .Select(g => new { Status = (int)g.Key, Total = g.Count() }).OrderByDescending(g => g.Total).ToListAsync();
         var porPrioridade = await tarefasPeriodo.GroupBy(t => t.Prioridade)
             .Select(g => new { Prioridade = (int)g.Key, Total = g.Count() }).OrderByDescending(g => g.Prioridade).ToListAsync();
-        var porProjeto = await tarefasPeriodo.GroupBy(t => new { t.ProjetoId, Projeto = t.Projeto.Nome })
-            .Select(g => new { g.Key.ProjetoId, g.Key.Projeto, Total = g.Count() }).OrderByDescending(g => g.Total).Take(8).ToListAsync();
+        var porProjeto = await tarefasPeriodo.GroupBy(t => new { t.ProjetoId, Projeto = t.Projeto.Nome, Icone = t.Projeto.Icone, Cor = t.Projeto.Cor })
+            .Select(g => new { g.Key.ProjetoId, g.Key.Projeto, g.Key.Icone, g.Key.Cor, Total = g.Count() }).OrderByDescending(g => g.Total).Take(8).ToListAsync();
         var escolasDisponiveis = await _db.Tarefas.AsNoTracking()
             .Where(t => t.Ativo && t.DataExclusao == null && t.ColegioNome != null && t.ColegioNome != "")
             .Select(t => t.ColegioNome!).Distinct().OrderBy(x => x).ToListAsync();
         var projetosDisponiveis = await _db.Projetos.AsNoTracking().Where(p => p.Tarefas.Any(t => t.Ativo && t.DataExclusao == null))
-            .Select(p => new { p.Id, p.Nome }).OrderBy(p => p.Nome).ToListAsync();
+            .Select(p => new { p.Id, p.Nome, p.Icone, p.Cor }).OrderBy(p => p.Nome).ToListAsync();
 
         var agora = DateTime.UtcNow;
         var totalCriadas = await tarefasPeriodo.CountAsync();
@@ -131,12 +131,16 @@ public class AdministracaoController : ControllerBase
                 t.Chave,
                 t.Titulo,
                 Projeto = t.Projeto.Nome,
+                ProjetoIcone = t.Projeto.Icone,
+                ProjetoCor = t.Projeto.Cor,
                 Escola = t.ColegioNome,
                 Status = (int)t.Status,
                 Prioridade = (int)t.Prioridade,
                 t.DataEntrega,
                 Atrasada = t.DataEntrega != null && t.DataEntrega < agora,
-                Responsaveis = t.TarefaResponsaveis.Select(r => r.Usuario.Nome).ToList()
+                Responsaveis = t.TarefaResponsaveis
+                    .Select(r => new { r.UsuarioId, Nome = r.Usuario.Nome, Foto = r.Usuario.Foto })
+                    .ToList()
             })
             .ToListAsync();
 
@@ -178,6 +182,8 @@ public class AdministracaoController : ControllerBase
                 Chave = chavesGeradas.TryGetValue(t.Id, out var c) ? c : t.Chave,
                 t.Titulo,
                 t.Projeto,
+                t.ProjetoIcone,
+                t.ProjetoCor,
                 t.Escola,
                 t.Status,
                 t.Prioridade,

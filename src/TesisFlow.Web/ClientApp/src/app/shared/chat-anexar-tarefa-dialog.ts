@@ -54,7 +54,7 @@ const STATUS_LABEL: Record<number, string> = {
               <span class="anexar-item-icone"><mat-icon>task</mat-icon></span>
               <span class="anexar-item-info">
                 <span class="anexar-item-titulo">{{ t.titulo }}</span>
-                <span class="anexar-item-sub">{{ t.chave || '' }} · {{ STATUS_LABEL[t.status] }} · {{ t.projetoNome }}</span>
+                <span class="anexar-item-sub">{{ t.chave || '' }} · {{ STATUS_LABEL[t.status] }} · <span class="projeto-nome">@if (t.projetoIcone) {<mat-icon [style.color]="t.projetoCor || null">{{ t.projetoIcone }}</mat-icon>}<span>{{ t.projetoNome }}</span></span></span>
               </span>
             </button>
           }
@@ -164,6 +164,12 @@ const STATUS_LABEL: Record<number, string> = {
       transition: background 0.1s;
 
       &:hover { background: var(--tf-surface-soft); }
+    }
+
+    .anexar-item-sub .projeto-nome mat-icon {
+      width: 0.85rem;
+      height: 0.85rem;
+      font-size: 0.85rem;
     }
 
     .anexar-item-icone {

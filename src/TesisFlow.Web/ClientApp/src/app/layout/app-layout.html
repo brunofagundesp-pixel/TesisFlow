@@ -69,7 +69,12 @@
                           <a class="search-result-id chave-link" [routerLink]="['/tarefas', tarefa.chave]">{{ tarefa.chave }}</a>
                           {{ tarefa.titulo }}
                         </div>
-                        <div class="search-result-project">{{ tarefa.projetoNome }}</div>
+                        <div class="search-result-project projeto-nome">
+                          @if (tarefa.projetoIcone) {
+                            <mat-icon [style.color]="tarefa.projetoCor || null">{{ tarefa.projetoIcone }}</mat-icon>
+                          }
+                          <span>{{ tarefa.projetoNome }}</span>
+                        </div>
                       </div>
                       <span class="search-result-badge">{{ statusLabel(tarefa.status) }}</span>
 
@@ -86,7 +91,12 @@
                           </div>
                           <div class="tooltip-row">
                             <span class="tooltip-label">Projeto</span>
-                            <span class="tooltip-value">{{ tarefa.projetoNome }}</span>
+                            <span class="tooltip-value projeto-nome">
+                              @if (tarefa.projetoIcone) {
+                                <mat-icon [style.color]="tarefa.projetoCor || null">{{ tarefa.projetoIcone }}</mat-icon>
+                              }
+                              <span>{{ tarefa.projetoNome }}</span>
+                            </span>
                           </div>
                           <a class="tooltip-link" (mousedown)="$event.stopPropagation(); selecionarResultado(tarefa)">
                             Ver no Kanban &rarr;

@@ -66,6 +66,7 @@ export class TarefaDetalheModalComponent {
   private comentariosSkip = 0;
   readonly comentariosPorPagina = 10;
   anexos: Anexo[] = [];
+  anexosExpandidos = false;
   historico: HistoricoTarefa[] = [];
   enviandoComentario = false;
   enviandoAnexo = false;
@@ -127,6 +128,7 @@ export class TarefaDetalheModalComponent {
   ) {
     this.tarefa = data.tarefa;
     this.membros = data.membros ?? [];
+    this.anexosExpandidos = false;
     this.meuDiaService.inicializar();
     this.notificacaoService.marcarTarefaLida(this.tarefa.id);
 
@@ -198,6 +200,9 @@ export class TarefaDetalheModalComponent {
     }).subscribe({
       next: () => {
         this.novoComentarioHtml = '';
+        if (editor) editor.innerHTML = '';
+        this.mostrarMencaoDropdown = false;
+        this.mencaoTermo = '';
         this.enviandoComentario = false;
         this.carregarComentarios();
         this.mencaoService.processarMencoes(html, this.membros, this.tarefa.chave || '', this.tarefa.titulo, userId, this.tarefa.projetoNome, this.tarefa.id, this.tarefa.projetoId);
@@ -586,8 +591,15 @@ export class TarefaDetalheModalComponent {
   carregarAnexos() {
     this.anexoService.listar(this.tarefa.id).subscribe(a => {
       this.anexos = a;
+      if (a.length || this.tarefaCriadaHoje()) this.anexosExpandidos = true;
       this.verificarCarregamento();
     });
+  }
+
+  private tarefaCriadaHoje(): boolean {
+    const criacao = this.tarefa?.dataCriacao;
+    if (!criacao) return false;
+    return new Date(criacao).toDateString() === new Date().toDateString();
   }
 
   carregarHistorico() {

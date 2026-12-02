@@ -256,6 +256,70 @@ input[type="datetime-local"].data-entrega-input {
   }
 }
 
+.descricao-view,
+.comentario-texto,
+.editor-content {
+  ul,
+  ol {
+    margin: 0.4rem 0;
+    padding-left: 1.5rem;
+  }
+
+  ul { list-style: disc outside; }
+  ol { list-style: decimal outside; }
+
+  li { margin: 0.15rem 0; }
+
+  code {
+    background: var(--tf-surface-hover);
+    border-radius: 4px;
+    padding: 0.1rem 0.35rem;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.85em;
+  }
+
+  pre {
+    margin: 0.5rem 0;
+    padding: 0.6rem 0.75rem;
+    background: var(--tf-surface-hover);
+    border: 1px solid var(--tf-border);
+    border-radius: 6px;
+    overflow-x: auto;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.82rem;
+    line-height: 1.5;
+    white-space: pre;
+  }
+
+  pre code {
+    background: none;
+    padding: 0;
+    font-size: inherit;
+  }
+}
+
+.projeto-nome {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-width: 0;
+
+  mat-icon {
+    flex-shrink: 0;
+    width: 1rem;
+    height: 1rem;
+    font-size: 1rem;
+    line-height: 1;
+  }
+
+  > span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
 .descricao-view img.descricao-img,
 .comentario-texto img.comentario-img {
   max-width: 240px;

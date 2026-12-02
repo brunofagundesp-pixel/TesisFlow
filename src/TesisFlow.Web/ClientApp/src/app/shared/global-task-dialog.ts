@@ -1,4 +1,4 @@
-import { Component, Inject } from '@angular/core';
+import { Component, ElementRef, HostListener, Inject, ViewChild } from '@angular/core';
 import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialogModule, MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
@@ -15,6 +15,8 @@ import { CategoriaSelectComponent } from '../features/categorias/categoria-selec
 import { toDateTimeLocal, toUtcIso } from '../core/utils/date.util';
 import { AuthService } from '../core/services/auth.service';
 import { membrosEfetivos } from '../core/utils/projeto.util';
+import { ImagemService } from '../core/services/imagem.service';
+import { criarMarcacaoImagem, prepararHtmlImagens, MARCACAO_IMAGEM_DESCRICAO } from '../core/utils/comentario-imagem.util';
 
 const PRIORIDADE_ICONES: Record<number, string> = {
   [PrioridadeTarefa.Baixa]: 'arrow_downward',
@@ -43,6 +45,10 @@ export class GlobalTaskDialogComponent {
   colunas: QuadroConfiguracao[] = [];
   membros: ProjetoMembro[] = [];
   private statusSelecionado: StatusTarefa | null = null;
+  @ViewChild('descricaoEditor') descricaoEditor?: ElementRef<HTMLElement>;
+  imagemAmpliada: string | null = null;
+  inserindoImagem = false;
+  private selecaoDescricao: Range | null = null;
 
   prioridades = [
     { value: PrioridadeTarefa.Baixa, label: 'Baixa' },
@@ -56,6 +62,7 @@ export class GlobalTaskDialogComponent {
     private dialogRef: MatDialogRef<GlobalTaskDialogComponent>,
     private projetoService: ProjetoService,
     private quadroService: QuadroConfiguracaoService,
+    private imagemService: ImagemService,
     public auth: AuthService,
     @Inject(MAT_DIALOG_DATA) public data: { criadorId: number; projetoId?: number; status?: StatusTarefa; projeto?: Projeto; colunas?: QuadroConfiguracao[]; colegio?: ColegioRef | null },
   ) {
@@ -95,10 +102,11 @@ export class GlobalTaskDialogComponent {
     this.colunas = [];
     this.membros = [];
     this.statusSelecionado = null;
-    this.form.patchValue({ responsavelIds: [this.data.criadorId] });
 
     this.projetoService.obter(projetoId).subscribe(projeto => {
       this.membros = this.montarMembros(projeto);
+      // patchValue após membros populados para que o mat-select renderize a seleção corretamente
+      this.form.patchValue({ responsavelIds: [this.data.criadorId] });
     });
 
     this.quadroService.listarPorProjeto(projetoId).subscribe(colunas => {
@@ -111,6 +119,7 @@ export class GlobalTaskDialogComponent {
   }
 
   salvar() {
+    this.form.patchValue({ descricao: prepararHtmlImagens(this.descricaoEditor?.nativeElement ?? null, MARCACAO_IMAGEM_DESCRICAO) });
     if (this.form.invalid) return;
     const colegio: ColegioRef | null = this.form.value.colegio || null;
     this.dialogRef.close({
@@ -128,6 +137,135 @@ export class GlobalTaskDialogComponent {
   nomeProjetoFixado(): string {
     if (this.data.projeto?.nome) return this.data.projeto.nome;
     return this.projetos.find(p => p.id === this.data.projetoId)?.nome || '';
+  }
+
+  format(cmd: string, value?: string) {
+    document.execCommand(cmd, false, value);
+  }
+
+  salvarSelecaoEditor() {
+    const editor = this.descricaoEditor?.nativeElement;
+    const selecao = window.getSelection();
+    if (!editor || !selecao || selecao.rangeCount === 0) return;
+
+    const range = selecao.getRangeAt(0);
+    if (editor.contains(range.commonAncestorContainer)) this.selecaoDescricao = range.cloneRange();
+  }
+
+  private restaurarSelecao() {
+    const editor = this.descricaoEditor?.nativeElement;
+    const selecao = window.getSelection();
+    if (!editor || !selecao) return;
+
+    editor.focus();
+    if (this.selecaoDescricao && editor.contains(this.selecaoDescricao.commonAncestorContainer)) {
+      selecao.removeAllRanges();
+      selecao.addRange(this.selecaoDescricao);
+    }
+  }
+
+  private inserirHtml(html: string) {
+    this.restaurarSelecao();
+    document.execCommand('insertHTML', false, html);
+    this.salvarSelecaoEditor();
+  }
+
+  inserirLink() {
+    this.restaurarSelecao();
+    const texto = window.getSelection()?.toString().trim() ?? '';
+    if (!texto) return;
+
+    // O texto selecionado ja e o proprio link: nao abre dialog pedindo a URL.
+    const url = /^[a-z][a-z0-9+.-]*:/i.test(texto) || texto.includes(' ')
+      ? texto
+      : `https://${texto}`;
+    document.execCommand('createLink', false, url);
+  }
+
+  inserirCodigo() {
+    this.restaurarSelecao();
+    const selecao = window.getSelection();
+    if (!selecao || selecao.rangeCount === 0) return;
+
+    const range = selecao.getRangeAt(0);
+    const codigo = document.createElement('code');
+    codigo.className = 'descricao-codigo';
+    codigo.textContent = range.toString() || 'codigo';
+    range.deleteContents();
+    range.insertNode(codigo);
+  }
+
+  onDescricaoPaste(event: ClipboardEvent) {
+    const items = event.clipboardData?.items;
+    if (!items) return;
+
+    for (let i = 0; i < items.length; i++) {
+      const item = items[i];
+      if (!item.type.startsWith('image/')) continue;
+
+      event.preventDefault();
+      const file = item.getAsFile();
+      if (file) this.enviarImagem(file);
+      return;
+    }
+
+    // Codigo copiado de editores (VS Code etc.) vem com fontes monospace inline, que o
+    // sanitizer remove ao renderizar a descricao salva. Guarda como <pre> para manter o visual.
+    const html = event.clipboardData?.getData('text/html') ?? '';
+    const texto = event.clipboardData?.getData('text/plain') ?? '';
+    if (texto.trim() && this.pareceCodigo(html)) {
+      event.preventDefault();
+      const codigo = texto.replace(/\s+$/, '');
+      this.inserirHtml(`<pre>${this.escaparHtml(codigo)}</pre><p><br></p>`);
+    }
+  }
+
+  private pareceCodigo(html: string): boolean {
+    if (!html) return false;
+    return /<pre[\s>]/i.test(html) || /font-family:[^;"']*(monospace|menlo|consolas|courier)/i.test(html);
+  }
+
+  private escaparHtml(texto: string): string {
+    return texto
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
+  }
+
+  onImagemSelecionada(event: Event) {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (file) this.enviarImagem(file);
+  }
+
+  private enviarImagem(file: File) {
+    this.inserindoImagem = true;
+    this.imagemService.upload(file, this.auth.usuario()?.id).subscribe({
+      next: res => {
+        this.inserindoImagem = false;
+        this.inserirHtml(criarMarcacaoImagem(res.url, MARCACAO_IMAGEM_DESCRICAO));
+      },
+      error: () => {
+        this.inserindoImagem = false;
+      },
+    });
+  }
+
+  onEditorClick(event: MouseEvent) {
+    const imagem = (event.target as HTMLElement).closest('img');
+    if (!imagem) return;
+    event.preventDefault();
+    this.imagemAmpliada = (imagem as HTMLImageElement).src;
+  }
+
+  @HostListener('click', ['$event'])
+  removerImagemDescricao(event: MouseEvent) {
+    const botao = (event.target as HTMLElement).closest('.descricao-imagem-remover');
+    if (!botao) return;
+    event.preventDefault();
+    event.stopPropagation();
+    botao.closest('.descricao-imagem-pendente')?.remove();
   }
 
   private montarMembros(projeto: Projeto): ProjetoMembro[] {

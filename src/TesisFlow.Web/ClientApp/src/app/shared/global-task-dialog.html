@@ -2,53 +2,79 @@
 
 <mat-dialog-content class="dialog-content">
   <form [formGroup]="form">
-    <div class="top-row">
-      <div class="titulo-wrapper" style="flex: 1;">
-        <label class="detail-label">Titulo</label>
-        <input
-          class="titulo-native"
-          formControlName="titulo"
-          placeholder="Digite o titulo da tarefa"
-        />
-      </div>
-
-      <div class="detail-item" style="width: 220px; flex-shrink: 0;">
-        <label class="detail-label">Tipo de tarefa</label>
-        <app-categoria-select formControlName="tipo" [projetoId]="form.get('projetoId')?.value"></app-categoria-select>
-      </div>
+    <div class="titulo-wrapper">
+      <label class="detail-label">Titulo</label>
+      <input
+        class="titulo-native"
+        formControlName="titulo"
+        placeholder="Digite o titulo da tarefa"
+      />
     </div>
 
     @if (form.get('titulo')?.invalid && form.get('titulo')?.touched) {
       <span class="field-error">Titulo e obrigatorio</span>
     }
 
-    <div class="detail-item w-100">
-      <label class="detail-label">Projeto</label>
-      @if (data.projetoId != null) {
-        <div class="projeto-fixo">
-          <mat-icon class="projeto-fixo-icon">folder</mat-icon>
-          <span>{{ nomeProjetoFixado() }}</span>
-        </div>
-      } @else {
-        <mat-form-field appearance="outline" class="detail-select">
-          <mat-select formControlName="projetoId" (selectionChange)="onProjetoChange($event.value)">
-            <mat-option [value]="null" disabled>Selecionar...</mat-option>
-            @for (p of projetos; track p.id) {
-              <mat-option [value]="p.id">{{ p.nome }}</mat-option>
-            }
-          </mat-select>
-        </mat-form-field>
-      }
+    <div class="details-grid">
+      <div class="detail-item">
+        <label class="detail-label">Projeto</label>
+        @if (data.projetoId != null) {
+          <div class="projeto-fixo">
+            <mat-icon class="projeto-fixo-icon">folder</mat-icon>
+            <span>{{ nomeProjetoFixado() }}</span>
+          </div>
+        } @else {
+          <mat-form-field appearance="outline" class="detail-select">
+            <mat-select formControlName="projetoId" (selectionChange)="onProjetoChange($event.value)">
+              <mat-option [value]="null" disabled>Selecionar...</mat-option>
+              @for (p of projetos; track p.id) {
+                <mat-option [value]="p.id">{{ p.nome }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+        }
+      </div>
+
+      <div class="detail-item">
+        <label class="detail-label">Tipo de tarefa</label>
+        <app-categoria-select formControlName="tipo" [projetoId]="form.get('projetoId')?.value"></app-categoria-select>
+      </div>
     </div>
 
     <div class="detail-item w-100">
       <label class="detail-label">Descricao</label>
-      <textarea
-        class="descricao-native"
-        formControlName="descricao"
-        rows="3"
-        placeholder="Adicione uma descricao..."
-      ></textarea>
+      <div class="editor-container">
+        <div class="editor-toolbar">
+          <input #imagemInput type="file" accept="image/*" hidden (change)="onImagemSelecionada($event)">
+          <button type="button" class="toolbar-btn" (mousedown)="$event.preventDefault(); format('bold')" title="Negrito"><b>B</b></button>
+          <button type="button" class="toolbar-btn" (mousedown)="$event.preventDefault(); format('italic')" title="Italico"><i>I</i></button>
+          <button type="button" class="toolbar-btn" (mousedown)="$event.preventDefault(); format('underline')" title="Sublinhado"><u>U</u></button>
+          <button type="button" class="toolbar-btn" (mousedown)="$event.preventDefault(); format('formatBlock', 'h2')" title="Titulo">H</button>
+          <button type="button" class="toolbar-btn" (mousedown)="$event.preventDefault(); format('insertUnorderedList')" title="Lista">&bull;</button>
+          <button type="button" class="toolbar-btn" (mousedown)="$event.preventDefault(); format('insertOrderedList')" title="Lista numerada">1.</button>
+          <button type="button" class="toolbar-btn" (mousedown)="$event.preventDefault(); inserirLink()" title="Link">🔗</button>
+          <button type="button" class="toolbar-btn" (mousedown)="$event.preventDefault(); inserirCodigo()" title="Codigo">&lt;/&gt;</button>
+          <button
+            type="button"
+            class="toolbar-btn"
+            title="Inserir imagem"
+            [disabled]="inserindoImagem"
+            (mousedown)="$event.preventDefault(); imagemInput.click()"
+          >
+            <mat-icon>image</mat-icon>
+          </button>
+        </div>
+        <div
+          #descricaoEditor
+          class="editor-content"
+          contenteditable="true"
+          placeholder="Adicione uma descricao..."
+          (keyup)="salvarSelecaoEditor()"
+          (mouseup)="salvarSelecaoEditor()"
+          (paste)="onDescricaoPaste($event)"
+          (click)="onEditorClick($event)"
+        ></div>
+      </div>
     </div>
 
     <div class="details-divider">
@@ -112,3 +138,12 @@
   <button mat-button (click)="fechar()">Cancelar</button>
   <button mat-flat-button color="primary" [disabled]="form.invalid" (click)="salvar()">Criar Tarefa</button>
 </mat-dialog-actions>
+
+@if (imagemAmpliada) {
+  <div class="imagem-lightbox" (click)="imagemAmpliada = null">
+    <img [src]="imagemAmpliada" alt="Imagem ampliada" />
+    <button type="button" class="imagem-lightbox-fechar" (click)="imagemAmpliada = null">
+      <mat-icon>close</mat-icon>
+    </button>
+  </div>
+}

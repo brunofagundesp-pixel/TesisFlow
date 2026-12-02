@@ -8,6 +8,7 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { DatePipe } from '@angular/common';
+import { forkJoin } from 'rxjs';
 import { comToken, tokenizarHtml } from '../../core/auth-url';
 import { ChatLightboxDialogComponent } from '../../shared/chat-lightbox-dialog';
 import { TarefaService } from '../tarefas/tarefa.service';
@@ -20,11 +21,13 @@ import { MencaoDropdownComponent, MembroMencao } from '../../shared/mencao-dropd
 import { TarefaDetalheModalComponent } from '../projetos/tarefa-detalhe-modal';
 import { BannerCropDialogComponent } from './banner-crop-dialog';
 import { Tarefa, StatusTarefa, TarefaSave } from '../../core/models';
-import { ComentarioService, ComentarioRecente } from '../tarefas/comentario.service';
+import { CaixaEntradaContagens, ComentarioCaixa, ComentarioService, FiltroInteracao, FiltroTarefa } from '../tarefas/comentario.service';
 
 interface GrupoProjeto {
   projetoId: number;
   projetoNome: string;
+  projetoIcone?: string | null;
+  projetoCor?: string | null;
   tarefas: Tarefa[];
 }
 
@@ -46,8 +49,15 @@ const STATUS_LABEL: Record<number, string> = {
 })
 export class DashboardComponent implements OnInit {
   tarefasAgrupadas: GrupoProjeto[] = [];
+  aba: 'tarefas' | 'comentarios' = 'tarefas';
   carregando = true;
-  comentariosRecentes: ComentarioRecente[] = [];
+  comentariosRecentes: ComentarioCaixa[] = [];
+  filtroInteracao: FiltroInteracao | null = null;
+  filtroTarefa: FiltroTarefa | null = null;
+  contagens: CaixaEntradaContagens = { mencoes: 0, respostas: 0, aguardando: 0, recentes: 0, comAnexos: 0, total: 0 };
+  temMaisComentarios = false;
+  carregandoComentarios = false;
+  carregandoMaisComentarios = false;
   respondendoComentarioId: number | null = null;
   respostaTexto = '';
   mencaoTermoResposta = '';
@@ -109,8 +119,73 @@ export class DashboardComponent implements OnInit {
 
   ngOnInit() {
     this.meuDiaService.inicializar();
-    this.carregarComentariosRecentes();
     this.carregar();
+  }
+
+  mudarAba(aba: 'tarefas' | 'comentarios'): void {
+    this.aba = aba;
+  }
+
+  temFiltroAtivo(): boolean {
+    return !!(this.filtroInteracao || this.filtroTarefa);
+  }
+
+  descricaoFiltros(): string {
+    const rotulos: string[] = [];
+    if (this.filtroInteracao === 'mencoes') rotulos.push('Mencoes a voce');
+    if (this.filtroInteracao === 'respostas') rotulos.push('Respostas aos seus comentarios');
+    if (this.filtroInteracao === 'aguardando') rotulos.push('Aguardando sua atencao');
+    if (this.filtroTarefa === 'recentes') rotulos.push('Ultimas 24 horas');
+    if (this.filtroTarefa === 'anexos') rotulos.push('Com anexos');
+    return rotulos.join(' + ');
+  }
+
+  selecionarInteracao(filtro: FiltroInteracao): void {
+    this.filtroInteracao = this.filtroInteracao === filtro ? null : filtro;
+    this.recarregarCaixa();
+  }
+
+  selecionarTarefa(filtro: FiltroTarefa): void {
+    this.filtroTarefa = this.filtroTarefa === filtro ? null : filtro;
+    this.recarregarCaixa();
+  }
+
+  limparFiltros(): void {
+    if (!this.temFiltroAtivo()) return;
+    this.filtroInteracao = null;
+    this.filtroTarefa = null;
+    this.recarregarCaixa();
+  }
+
+  carregarMaisComentarios(): void {
+    if (this.carregandoMaisComentarios || !this.temMaisComentarios) return;
+    this.carregandoMaisComentarios = true;
+    this.comentarioService.caixaDeEntrada({
+      skip: this.comentariosRecentes.length,
+      take: 20,
+      interacao: this.filtroInteracao,
+      tarefa: this.filtroTarefa,
+    }).subscribe({
+      next: r => {
+        this.comentariosRecentes = [...this.comentariosRecentes, ...r.itens];
+        this.temMaisComentarios = r.temMais;
+        this.contagens = r.contagens;
+        this.carregandoMaisComentarios = false;
+        this.cdr.markForCheck();
+      },
+      error: () => {
+        this.carregandoMaisComentarios = false;
+        this.snackbar.open('Nao foi possivel carregar mais comentarios.', 'OK', { duration: 3000 });
+      },
+    });
+  }
+
+  resumoComentario(texto: string, limite = 140): string {
+    const div = document.createElement('div');
+    div.innerHTML = texto || '';
+    const limpo = (div.textContent || '').replace(/\s+/g, ' ').trim();
+    if (!limpo) return 'Imagem anexada';
+    return limpo.length > limite ? `${limpo.slice(0, limite).trimEnd()}...` : limpo;
   }
 
   abrirSeletorBanner(): void {
@@ -263,13 +338,16 @@ export class DashboardComponent implements OnInit {
         dataEntrega: result.dataEntrega ?? null,
       };
       this.tarefaService.atualizar(tarefa.id, dto).subscribe({
-        next: () => this.recarregar(),
+        next: () => {
+          this.recarregar();
+          this.meuDiaService.recarregar();
+        },
         error: err => console.error('Erro ao salvar:', err),
       });
     });
   }
 
-  abrirComentario(recente: ComentarioRecente): void {
+  abrirComentario(recente: ComentarioCaixa): void {
     const tarefa = this.todasTarefas.find(t => t.id === recente.tarefaId);
     if (tarefa) {
       this.abrirTarefa(tarefa);
@@ -282,9 +360,12 @@ export class DashboardComponent implements OnInit {
     return tokenizarHtml(texto || '');
   }
 
-  abrirImagemComentario(event: MouseEvent): void {
+  abrirImagemComentario(event: MouseEvent, comentario?: ComentarioCaixa): void {
     const imagem = (event.target as HTMLElement).closest('img');
-    if (!imagem) return;
+    if (!imagem) {
+      if (comentario) this.abrirComentario(comentario);
+      return;
+    }
     event.preventDefault();
     event.stopPropagation();
     const src = imagem.getAttribute('src');
@@ -296,7 +377,7 @@ export class DashboardComponent implements OnInit {
     });
   }
 
-  iniciarResposta(comentario: ComentarioRecente, event: Event): void {
+  iniciarResposta(comentario: ComentarioCaixa, event: Event): void {
     event.stopPropagation();
     this.respondendoComentarioId = this.respondendoComentarioId === comentario.id ? null : comentario.id;
     this.respostaTexto = '';
@@ -325,7 +406,7 @@ export class DashboardComponent implements OnInit {
     setTimeout(() => input.focus());
   }
 
-  enviarRespostaRapida(comentario: ComentarioRecente, event: Event): void {
+  enviarRespostaRapida(comentario: ComentarioCaixa, event: Event): void {
     event.stopPropagation();
     const texto = this.respostaTexto.trim();
     const usuarioId = this.auth.usuario()?.id;
@@ -338,7 +419,7 @@ export class DashboardComponent implements OnInit {
         this.enviandoResposta = false;
         this.respondendoComentarioId = null;
         this.respostaTexto = '';
-        this.carregarComentariosRecentes();
+        this.recarregarCaixa();
       },
       error: () => {
         this.enviandoResposta = false;
@@ -347,8 +428,28 @@ export class DashboardComponent implements OnInit {
     });
   }
 
-  private carregarComentariosRecentes(): void {
-    this.comentarioService.listarRecentes().subscribe({ next: c => this.comentariosRecentes = c, error: () => this.comentariosRecentes = [] });
+  private recarregarCaixa(): void {
+    this.carregandoComentarios = true;
+    this.comentarioService.caixaDeEntrada({
+      skip: 0,
+      take: 20,
+      interacao: this.filtroInteracao,
+      tarefa: this.filtroTarefa,
+    }).subscribe({
+      next: r => {
+        this.comentariosRecentes = r.itens;
+        this.temMaisComentarios = r.temMais;
+        this.contagens = r.contagens;
+        this.carregandoComentarios = false;
+        this.cdr.markForCheck();
+      },
+      error: () => {
+        this.comentariosRecentes = [];
+        this.temMaisComentarios = false;
+        this.carregandoComentarios = false;
+        this.cdr.markForCheck();
+      },
+    });
   }
 
   private carregar() {
@@ -358,15 +459,21 @@ export class DashboardComponent implements OnInit {
       return;
     }
     this.carregando = true;
-    this.tarefaService.listarPorResponsavel().subscribe({
-      next: tarefas => {
+    forkJoin({
+      tarefas: this.tarefaService.listarDashboard(),
+      caixa: this.comentarioService.caixaDeEntrada({ take: 20, interacao: this.filtroInteracao, tarefa: this.filtroTarefa }),
+    }).subscribe({
+      next: ({ tarefas, caixa }) => {
         this.todasTarefas = tarefas;
+        this.comentariosRecentes = caixa.itens;
+        this.temMaisComentarios = caixa.temMais;
+        this.contagens = caixa.contagens;
         this.agrupar();
         this.carregando = false;
         this.cdr.markForCheck();
       },
       error: (err) => {
-        console.error('Erro ao carregar tarefas:', err);
+        console.error('Erro ao carregar dashboard:', err);
         this.carregando = false;
       },
     });
@@ -381,7 +488,7 @@ export class DashboardComponent implements OnInit {
     const map = new Map<number, GrupoProjeto>();
     for (const t of ativas) {
       if (!map.has(t.projetoId)) {
-        map.set(t.projetoId, { projetoId: t.projetoId, projetoNome: t.projetoNome, tarefas: [] });
+        map.set(t.projetoId, { projetoId: t.projetoId, projetoNome: t.projetoNome, projetoIcone: t.projetoIcone, projetoCor: t.projetoCor, tarefas: [] });
       }
       map.get(t.projetoId)!.tarefas.push(t);
     }
