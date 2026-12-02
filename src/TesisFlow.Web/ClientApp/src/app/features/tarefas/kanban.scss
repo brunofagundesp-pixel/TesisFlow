@@ -352,7 +352,15 @@
   padding: 0.5rem; display: flex; flex-direction: column; gap: 0.5rem;
   flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: visible;
   background: var(--tf-surface-soft);
+  scrollbar-width: none;
 }
+.coluna-body::-webkit-scrollbar { width: 0; height: 0; }
+.kanban-coluna:hover .coluna-body {
+  scrollbar-width: thin;
+}
+.kanban-coluna:hover .coluna-body::-webkit-scrollbar { width: 6px; height: 6px; }
+.kanban-coluna:hover .coluna-body::-webkit-scrollbar-thumb { background: var(--tf-scrollbar); border-radius: 3px; }
+.kanban-coluna:hover .coluna-body::-webkit-scrollbar-track { background: transparent; }
 
 .tarefa-card {
   background: var(--tf-surface); border-radius: 10px; padding: 0.85rem;
