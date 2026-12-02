@@ -323,9 +323,6 @@ export class AppLayoutComponent implements OnInit, OnDestroy {
     this.mostrarDropdown = false;
   }
 
-  private pendingKey: string | null = null;
-  private pendingTimer: any = null;
-
   private isDigitando(event: KeyboardEvent): boolean {
     const target = event.target as HTMLElement | null;
     if (!target) return false;
@@ -338,8 +335,8 @@ export class AppLayoutComponent implements OnInit, OnDestroy {
   @HostListener('document:keydown', ['$event'])
   onAtalhoGlobal(event: KeyboardEvent) {
     if (!this.auth.logado()) return;
-    // Ignora quando modificador de controle (exceto shift para '?')
-    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    // Ignora Ctrl/Cmd (reservados do navegador/SO). Alt e tratado abaixo.
+    if (event.ctrlKey || event.metaKey) return;
 
     const dialogAberto = this.dialog.openDialogs.length > 0;
     if (dialogAberto && event.key !== 'Escape') return;
@@ -353,10 +350,45 @@ export class AppLayoutComponent implements OnInit, OnDestroy {
 
     const digitando = this.isDigitando(event);
 
+    // Alt + tecla: atalhos de navegacao/acao (nao conflitam com o navegador)
+    if (event.altKey) {
+      if (digitando) return;
+      const k = event.key.toLowerCase();
+      const mapaAlt: Record<string, string> = {
+        h: '/dashboard',
+        m: '/meu-dia',
+        p: '/projetos',
+        c: '/crm',
+        e: '/clientes',
+      };
+      if (k === 'n') {
+        event.preventDefault();
+        this.abrirGlobalTaskDialog();
+        return;
+      }
+      if (mapaAlt[k]) {
+        event.preventDefault();
+        this.router.navigateByUrl(mapaAlt[k]);
+        return;
+      }
+      if (k === 'k' || k === '/') {
+        event.preventDefault();
+        const el = this.searchInputRef?.nativeElement;
+        if (el) { el.focus(); el.select(); }
+        return;
+      }
+      if (event.key === '?' ) {
+        event.preventDefault();
+        this.abrirAtalhos();
+        return;
+      }
+      return;
+    }
+
     // '?' abre ajuda (shift+/)
     if (event.key === '?' && !digitando) {
       event.preventDefault();
-      this.dialog.open(AtalhosDialogComponent, { width: '420px', maxWidth: '95vw' });
+      this.abrirAtalhos();
       return;
     }
 
@@ -370,44 +402,12 @@ export class AppLayoutComponent implements OnInit, OnDestroy {
 
     if (digitando) return;
 
-    // Sequencia de duas teclas iniciada por 'g'
-    if (this.pendingKey === 'g') {
-      this.limparPending();
-      const k = event.key.toLowerCase();
-      const mapa: Record<string, string> = {
-        d: '/dashboard',
-        m: '/meu-dia',
-        p: '/projetos',
-        c: '/crm',
-        e: '/clientes',
-      };
-      if (mapa[k]) {
-        event.preventDefault();
-        this.router.navigateByUrl(mapa[k]);
-        return;
-      }
-      // se nao casou, continua (nao bloqueia)
-    }
-
-    // 'g' inicia sequencia
-    if (event.key.toLowerCase() === 'g') {
-      this.pendingKey = 'g';
-      if (this.pendingTimer) clearTimeout(this.pendingTimer);
-      this.pendingTimer = setTimeout(() => this.limparPending(), 1200);
-      return;
-    }
-
     // 'n' cria tarefa
     if (event.key.toLowerCase() === 'n') {
       event.preventDefault();
       this.abrirGlobalTaskDialog();
       return;
     }
-  }
-
-  private limparPending() {
-    this.pendingKey = null;
-    if (this.pendingTimer) { clearTimeout(this.pendingTimer); this.pendingTimer = null; }
   }
 
   fecharDropdown() {
@@ -546,6 +546,10 @@ export class AppLayoutComponent implements OnInit, OnDestroy {
       if (target.closest('.notificacao-btn') || target.closest('.notificacao-panel')) return;
       this.mostrarNotificacoes.set(false);
     }
+  }
+
+  abrirAtalhos() {
+    this.dialog.open(AtalhosDialogComponent, { width: '420px', maxWidth: '95vw' });
   }
 
   abrirConfiguracoes() {

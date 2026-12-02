@@ -12,7 +12,7 @@ interface Atalho { teclas: string; descricao: string; }
   template: `
     <h2 mat-dialog-title>Atalhos de teclado</h2>
     <mat-dialog-content>
-      <p class="atalhos-hint">Atalhos de uma tecla funcionam quando você não está digitando em um campo. Use <kbd>g</kbd> seguido de uma letra para navegar.</p>
+      <p class="atalhos-hint">Atalhos com Alt não conflitam com o navegador. Atalhos de uma tecla (/, ?) funcionam quando você não está digitando em um campo.</p>
       <div class="atalhos-list">
         @for (a of atalhos; track a.teclas) {
           <div class="atalho-row">
@@ -38,13 +38,14 @@ interface Atalho { teclas: string; descricao: string; }
 export class AtalhosDialogComponent {
   atalhos: Atalho[] = [
     { teclas: '?', descricao: 'Abrir esta lista de atalhos' },
-    { teclas: 'n', descricao: 'Criar nova tarefa' },
+    { teclas: 'Alt + N', descricao: 'Criar nova tarefa' },
     { teclas: '/', descricao: 'Focar na busca' },
-    { teclas: 'g d', descricao: 'Ir para Para você (dashboard)' },
-    { teclas: 'g m', descricao: 'Ir para Meu dia' },
-    { teclas: 'g p', descricao: 'Ir para Projetos' },
-    { teclas: 'g c', descricao: 'Ir para CRM' },
-    { teclas: 'g e', descricao: 'Ir para Escolas (clientes)' },
+    { teclas: 'Alt + K', descricao: 'Focar na busca' },
+    { teclas: 'Alt + H', descricao: 'Ir para Para você (dashboard)' },
+    { teclas: 'Alt + M', descricao: 'Ir para Meu dia' },
+    { teclas: 'Alt + P', descricao: 'Ir para Projetos' },
+    { teclas: 'Alt + C', descricao: 'Ir para CRM' },
+    { teclas: 'Alt + E', descricao: 'Ir para Escolas (clientes)' },
     { teclas: 'Esc', descricao: 'Fechar dropdowns/painéis abertos' },
   ];
 
