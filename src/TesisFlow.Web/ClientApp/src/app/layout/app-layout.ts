@@ -283,7 +283,7 @@ export class AppLayoutComponent implements OnInit, OnDestroy {
   }
 
   private mostrarNovidadesSeNecessario() {
-    const versao = '2026-12-02';
+    const versao = '2026-12-02b';
     const chave = 'tesisflow_novidades_vistas';
     try {
       if (localStorage.getItem(chave) === versao) return;

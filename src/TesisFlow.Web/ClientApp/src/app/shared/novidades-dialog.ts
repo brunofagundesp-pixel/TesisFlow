@@ -23,6 +23,7 @@ export const NOVIDADES_ATUAIS: NovidadeItem[] = [
   { titulo: 'Campos CRM cadastráveis', descricao: 'Tipo de interação, canal e resultado do contato agora são pesquisáveis e podem ser criados na hora, compartilhados entre usuários.', dica: 'Digite para buscar ou criar novo.', icone: 'tune', cor: '#14b8a6' },
   { titulo: 'Múltiplos anexos e preview', descricao: 'Selecione vários arquivos de uma vez. Imagens e PDFs abrem em preview em nova aba.', dica: 'Arraste ou selecione vários de uma vez.', icone: 'collections', cor: '#f97316' },
   { titulo: 'Observações CRM em rich text', descricao: 'O campo de observações do atendimento CRM agora é um editor rico com anexos múltiplos.', dica: 'Formate e anexe imagens.', icone: 'description', cor: '#0ea5e9' },
+  { titulo: 'Atalhos de teclado globais', descricao: 'Use Alt+N para nova tarefa, Alt+H para Meu dia, Alt+M para Mensagens, Alt+P para Projetos, Alt+C para Calendário, Alt+E para CRM e Alt+K ou / para buscar. Pressione ? para ver todos os atalhos.', dica: 'Combos Alt não conflitam com o navegador.', icone: 'keyboard', cor: '#7c3aed' },
 ];
 
 @Component({
