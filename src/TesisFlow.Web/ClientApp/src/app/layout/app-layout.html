@@ -17,6 +17,7 @@
           <mat-icon class="toolbar-search-icon">search</mat-icon>
           <input
             type="text"
+            #searchInput
             class="toolbar-search-input"
             placeholder="Buscar tarefas ou escolas..."
             [formControl]="searchControl"
@@ -168,6 +169,10 @@
           </div>
           }
         </div>
+
+        <button mat-icon-button class="toolbar-shortcuts-btn" (click)="dialog.open(AtalhosDialogComponent, { width: '420px', maxWidth: '95vw' })" matTooltip="Atalhos de teclado (?)">
+          <mat-icon>keyboard</mat-icon>
+        </button>
 
         <button mat-flat-button color="primary" class="toolbar-create-btn" (click)="abrirGlobalTaskDialog()">
           <mat-icon>add</mat-icon>

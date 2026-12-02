@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy, ViewChild, signal, HostListener } from '@angular/core';
+import { Component, OnInit, OnDestroy, ViewChild, signal, HostListener, ElementRef } from '@angular/core';
 import { RouterOutlet, RouterLink, RouterLinkActive, Router } from '@angular/router';
 import { MatSidenavModule, MatSidenav } from '@angular/material/sidenav';
 import { MatListModule } from '@angular/material/list';
@@ -27,6 +27,7 @@ import { ClienteApiService } from '../features/clientes/cliente-api.service';
 import { Cliente } from '../features/clientes/clientes-data';
 import { ProjetoDialogComponent } from '../features/projetos/projeto-dialog';
 import { GlobalTaskDialogComponent } from '../shared/global-task-dialog';
+import { AtalhosDialogComponent } from '../shared/atalhos-dialog';
 import { NovidadesDialogComponent } from '../shared/novidades-dialog';
 import { TarefaDetalheModalComponent } from '../features/projetos/tarefa-detalhe-modal';
 import { normalizarTexto } from '../core/utils/texto.util';
@@ -65,12 +66,14 @@ const STATUS_LABEL: Record<number, string> = {
     AuthUrlPipe,
     ChatPanelComponent,
     CallModalComponent,
+    AtalhosDialogComponent,
   ],
   templateUrl: './app-layout.html',
   styleUrl: './app-layout.scss',
 })
 export class AppLayoutComponent implements OnInit, OnDestroy {
   @ViewChild('sidenav') sidenav!: MatSidenav;
+  @ViewChild('searchInput') searchInputRef?: ElementRef<HTMLInputElement>;
   projetos: Projeto[] = [];
   sidebarOpen = signal(true);
   sidebarPinned = signal(true);
@@ -318,6 +321,93 @@ export class AppLayoutComponent implements OnInit, OnDestroy {
     const target = event.target as HTMLElement;
     if (target.closest('.toolbar-search')) return;
     this.mostrarDropdown = false;
+  }
+
+  private pendingKey: string | null = null;
+  private pendingTimer: any = null;
+
+  private isDigitando(event: KeyboardEvent): boolean {
+    const target = event.target as HTMLElement | null;
+    if (!target) return false;
+    const tag = target.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true;
+    if (target.isContentEditable) return true;
+    return false;
+  }
+
+  @HostListener('document:keydown', ['$event'])
+  onAtalhoGlobal(event: KeyboardEvent) {
+    if (!this.auth.logado()) return;
+    // Ignora quando modificador de controle (exceto shift para '?')
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+
+    const dialogAberto = this.dialog.openDialogs.length > 0;
+    if (dialogAberto && event.key !== 'Escape') return;
+
+    // Escape: fecha dropdown/notificacoes
+    if (event.key === 'Escape') {
+      this.mostrarDropdown = false;
+      this.mostrarNotificacoes.set(false);
+      return;
+    }
+
+    const digitando = this.isDigitando(event);
+
+    // '?' abre ajuda (shift+/)
+    if (event.key === '?' && !digitando) {
+      event.preventDefault();
+      this.dialog.open(AtalhosDialogComponent, { width: '420px', maxWidth: '95vw' });
+      return;
+    }
+
+    // '/' foca busca
+    if (event.key === '/' && !digitando) {
+      event.preventDefault();
+      const el = this.searchInputRef?.nativeElement;
+      if (el) { el.focus(); el.select(); }
+      return;
+    }
+
+    if (digitando) return;
+
+    // Sequencia de duas teclas iniciada por 'g'
+    if (this.pendingKey === 'g') {
+      this.limparPending();
+      const k = event.key.toLowerCase();
+      const mapa: Record<string, string> = {
+        d: '/dashboard',
+        m: '/meu-dia',
+        p: '/projetos',
+        c: '/crm',
+        e: '/clientes',
+      };
+      if (mapa[k]) {
+        event.preventDefault();
+        this.router.navigateByUrl(mapa[k]);
+        return;
+      }
+      // se nao casou, continua (nao bloqueia)
+    }
+
+    // 'g' inicia sequencia
+    if (event.key.toLowerCase() === 'g') {
+      this.pendingKey = 'g';
+      if (this.pendingTimer) clearTimeout(this.pendingTimer);
+      this.pendingTimer = setTimeout(() => this.limparPending(), 1200);
+      return;
+    }
+
+    // 'n' cria tarefa
+    if (event.key.toLowerCase() === 'n') {
+      event.preventDefault();
+      this.abrirGlobalTaskDialog();
+      return;
+    }
+  }
+
+  private limparPending() {
+    this.pendingKey = null;
+    if (this.pendingTimer) { clearTimeout(this.pendingTimer); this.pendingTimer = null; }
   }
 
   fecharDropdown() {
