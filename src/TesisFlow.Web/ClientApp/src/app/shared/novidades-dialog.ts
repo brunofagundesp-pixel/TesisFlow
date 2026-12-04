@@ -14,16 +14,16 @@ export interface NovidadeItem {
 }
 
 export const NOVIDADES_ATUAIS: NovidadeItem[] = [
-  { titulo: 'Editor rico na criação de tarefa', descricao: 'O campo de descrição ao clicar em "Criar +" agora é um editor rico: negrito, itálico, listas, links e imagens com miniatura clicável.', dica: 'Cole uma imagem direto do clipboard para inserir.', icone: 'edit_note', cor: '#3b82f6' },
-  { titulo: 'Meu dia automático pela data de entrega', descricao: 'Tarefas com data de entrega aparecem em "Meu dia" no dia da entrega. Após 24h, se atrasadas, saem automaticamente para inclusão manual.', dica: 'Defina a data de entrega ao criar a tarefa.', icone: 'today', cor: '#10b981' },
-  { titulo: 'Colégio visível no Meu dia', descricao: 'O nome do colégio (quando houver) aparece nas tarefas do Meu dia.', dica: 'Vincule o colégio à tarefa para facilitar o filtro.', icone: 'school', cor: '#8b5cf6' },
-  { titulo: 'Comentários recentes como aba', descricao: 'A seção "Comentários recentes" virou uma aba dentro de "Para você", ocupando toda a largura, com projeto, colégio e detalhes do comentário.', dica: 'Alterne entre as abas "Tarefas" e "Comentários".', icone: 'forum', cor: '#f59e0b' },
-  { titulo: 'Limpeza automática após comentar', descricao: 'Ao postar um comentário, o campo é limpo automaticamente, mesmo com texto longo ou imagens.', dica: 'Não precisa apagar manualmente.', icone: 'cleaning_services', cor: '#ec4899' },
-  { titulo: 'Anexos minimizados por padrão', descricao: 'A área de anexos da tarefa vem recolhida por padrão; expande se houver anexos ou ao criar uma nova tarefa.', dica: 'Clique para expandir quando precisar.', icone: 'attach_file', cor: '#6366f1' },
-  { titulo: 'Campos CRM cadastráveis', descricao: 'Tipo de interação, canal e resultado do contato agora são pesquisáveis e podem ser criados na hora, compartilhados entre usuários.', dica: 'Digite para buscar ou criar novo.', icone: 'tune', cor: '#14b8a6' },
-  { titulo: 'Múltiplos anexos e preview', descricao: 'Selecione vários arquivos de uma vez. Imagens e PDFs abrem em preview em nova aba.', dica: 'Arraste ou selecione vários de uma vez.', icone: 'collections', cor: '#f97316' },
-  { titulo: 'Observações CRM em rich text', descricao: 'O campo de observações do atendimento CRM agora é um editor rico com anexos múltiplos.', dica: 'Formate e anexe imagens.', icone: 'description', cor: '#0ea5e9' },
-  { titulo: 'Atalhos de teclado globais', descricao: 'Use Alt+N para nova tarefa, Alt+H para Meu dia, Alt+M para Mensagens, Alt+P para Projetos, Alt+C para Calendário, Alt+E para CRM e Alt+K ou / para buscar. Pressione ? para ver todos os atalhos.', dica: 'Combos Alt não conflitam com o navegador.', icone: 'keyboard', cor: '#7c3aed' },
+  { titulo: 'Central de notificações', descricao: 'Nova central com filtros por tipo (incluindo "Alterações" de status), status da tarefa, ordenação e agrupamento por período, com itens compactos e skeleton de carregamento.', dica: 'Use a aba "Alterações" para ver mudanças de status.', icone: 'notifications', cor: '#3b82f6' },
+  { titulo: 'Para você → Comentários', descricao: 'Aba "Comentários" mostra só comentários novos não respondidos; os já respondidos aparecem via filtro. Contador e badge atualizam em tempo real.', dica: 'Responda para tirar da lista de pendentes.', icone: 'mark_chat_unread', cor: '#10b981' },
+  { titulo: 'Checklist independente', descricao: 'Checklist próprio da tarefa, com texto simples, altura limitada a ~5 linhas e rolagem. Fica ao lado das subtarefas ocupando 6 colunas.', dica: 'Adicione itens rapidamente com Enter.', icone: 'checklist', cor: '#8b5cf6' },
+  { titulo: 'Subtarefas e checklist lado a lado', descricao: 'Subtarefas em lista detalhada e checklist independente lado a lado no modal, na página e no drawer.', dica: 'Em telas pequenas eles empilham em largura total.', icone: 'view_column', cor: '#f59e0b' },
+  { titulo: 'Página /tarefas/:chave', descricao: 'Página dedicada da tarefa com campo de responsáveis e navegação fluida entre tarefas sem travar.', dica: 'Clique na chave da tarefa para abrir.', icone: 'open_in_new', cor: '#ec4899' },
+  { titulo: '@menção por teclado', descricao: 'No editor de comentário, navegue as sugestões com setas e selecione com Enter; o cursor fica à frente da menção.', dica: 'Digite @ para mencionar alguém.', icone: 'alternate_email', cor: '#6366f1' },
+  { titulo: 'Comentários em tempo real', descricao: 'Novos comentários disparam notificação instantânea com som e atualizam o contador de "Para você".', dica: 'Mantenha o som ativo para não perder nada.', icone: 'campaign', cor: '#f97316' },
+  { titulo: 'Cards de comentário em masonry', descricao: 'Comentários exibidos em 2 colunas estilo Pinterest, com altura que cresce conforme o conteúdo.', dica: 'Visualize mais comentários de uma vez.', icone: 'dashboard', cor: '#14b8a6' },
+  { titulo: 'Segurança de edição', descricao: 'Apenas o criador, os responsáveis e administradores podem alterar status, campos, anexos, checklist e subtarefas.', dica: 'Outros usuários veem a tarefa em modo leitura.', icone: 'lock', cor: '#0ea5e9' },
+  { titulo: 'Busca por colégio no kanban', descricao: 'A pesquisa do kanban (e do dashboard admin) agora também encontra tarefas pelo nome do colégio.', dica: 'Digite o nome do colégio para filtrar.', icone: 'search', cor: '#7c3aed' },
 ];
 
 @Component({
