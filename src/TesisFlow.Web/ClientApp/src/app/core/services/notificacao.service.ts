@@ -67,20 +67,20 @@ export const FILTROS_NOTIFICACAO: FiltroNotificacao[] = [
   { id: 'prazo', rotulo: 'Prazo', tipos: ['prazo'] },
 ];
 
-function normalizar(n: NotificacaoRaw): Notificacao {
+function normalizar(n: any): Notificacao {
   return {
-    id: n.id,
-    titulo: n.titulo,
-    descricao: n.descricao,
-    data: new Date(n.dataCriacao || n.data || Date.now()),
-    lida: n.lida,
-    tipo: n.tipo as Notificacao['tipo'],
-    link: n.link,
-    targetUserId: n.targetUserId,
-    tarefaId: n.tarefaId,
-    projetoId: n.projetoId,
-    projetoNome: n.projetoNome ?? null,
-    tarefaStatus: n.tarefaStatus ?? null,
+    id: n.id ?? n.Id,
+    titulo: n.titulo ?? n.Titulo ?? '',
+    descricao: n.descricao ?? n.Descricao ?? null,
+    data: new Date(n.dataCriacao ?? n.DataCriacao ?? n.data ?? n.Data ?? Date.now()),
+    lida: n.lida ?? n.Lida ?? false,
+    tipo: (n.tipo ?? n.Tipo) as Notificacao['tipo'],
+    link: n.link ?? n.Link,
+    targetUserId: n.targetUserId ?? n.TargetUserId,
+    tarefaId: n.tarefaId ?? n.TarefaId,
+    projetoId: n.projetoId ?? n.ProjetoId,
+    projetoNome: n.projetoNome ?? n.ProjetoNome ?? null,
+    tarefaStatus: n.tarefaStatus ?? n.TarefaStatus ?? null,
   };
 }
 

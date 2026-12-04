@@ -13,6 +13,7 @@ import { forkJoin, Subscription } from 'rxjs';
 import { comToken, tokenizarHtml } from '../../core/auth-url';
 import { ChatLightboxDialogComponent } from '../../shared/chat-lightbox-dialog';
 import { TarefaService } from '../tarefas/tarefa.service';
+import { NotificacaoService } from '../../core/services/notificacao.service';
 import { AuthService } from '../../core/services/auth.service';
 import { AuthUrlPipe } from '../../core/auth-url';
 import { UsuarioService } from '../../core/services/usuario.service';
@@ -111,6 +112,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
     private snackbar: MatSnackBar,
     private comentarioService: ComentarioService,
     private mencaoService: MencaoService,
+    private notificacaoService: NotificacaoService,
   ) {}
 
   get meuDiaTarefas(): Tarefa[] {
@@ -141,13 +143,21 @@ export class DashboardComponent implements OnInit, OnDestroy {
     this.tarefaCriadaSub = this.tarefaService.tarefaCriada$.subscribe(tarefa => {
       if (this.souResponsavel(tarefa)) this.recarregar();
     });
+
+    this.notifSub = this.notificacaoService.novaNotificacao$.subscribe(n => {
+      if (n.tipo === 'comentario' || n.tipo === 'mencao') {
+        this.recarregarCaixa();
+      }
+    });
   }
 
   ngOnDestroy() {
     this.tarefaCriadaSub?.unsubscribe();
+    this.notifSub?.unsubscribe();
   }
 
   private tarefaCriadaSub?: Subscription;
+  private notifSub?: Subscription;
 
   mudarAba(aba: 'tarefas' | 'comentarios'): void {
     this.aba = aba;
