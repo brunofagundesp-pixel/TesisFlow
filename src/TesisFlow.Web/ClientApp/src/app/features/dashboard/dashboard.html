@@ -331,6 +331,42 @@
 
           <section class="filtro-card">
             <header class="filtro-card-header">
+              <mat-icon>search</mat-icon>
+              <h3>Buscar e filtrar</h3>
+            </header>
+
+            <div class="filtro-busca">
+              <mat-icon>search</mat-icon>
+              <input type="text" [(ngModel)]="buscaTexto" placeholder="Pesquisar na mensagem..." (keyup.enter)="aplicarBusca()" />
+            </div>
+
+            <label class="filtro-select-rotulo">Escola</label>
+            <select class="filtro-select" [ngModel]="filtroEscola || 'todos'" (ngModelChange)="selecionarEscola($event)">
+              <option value="todos">Todas as escolas</option>
+              @for (e of opcoesEscolas; track e) {
+                <option [value]="e">{{ e }}</option>
+              }
+            </select>
+
+            <label class="filtro-select-rotulo">Responsavel</label>
+            <select class="filtro-select" [ngModel]="filtroResponsavel ? filtroResponsavel.toString() : 'todos'" (ngModelChange)="selecionarResponsavel($event)">
+              <option value="todos">Todos os responsaveis</option>
+              @for (r of opcoesResponsaveis; track r.usuarioId) {
+                <option [value]="r.usuarioId">{{ r.nome }}</option>
+              }
+            </select>
+
+            <label class="filtro-select-rotulo">Quem enviou</label>
+            <select class="filtro-select" [ngModel]="filtroAutor ? filtroAutor.toString() : 'todos'" (ngModelChange)="selecionarAutor($event)">
+              <option value="todos">Todos os autores</option>
+              @for (a of opcoesAutores; track a.usuarioId) {
+                <option [value]="a.usuarioId">{{ a.nome }}</option>
+              }
+            </select>
+          </section>
+
+          <section class="filtro-card">
+            <header class="filtro-card-header">
               <mat-icon>tune</mat-icon>
               <h3>Outros filtros</h3>
             </header>

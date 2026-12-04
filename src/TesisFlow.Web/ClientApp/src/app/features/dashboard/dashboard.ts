@@ -55,6 +55,13 @@ export class DashboardComponent implements OnInit, OnDestroy {
   comentariosRecentes: ComentarioCaixa[] = [];
   filtroInteracao: FiltroInteracao | null = null;
   filtroTarefa: FiltroTarefa | null = null;
+  filtroEscola: string | null = null;
+  filtroResponsavel: number | null = null;
+  filtroAutor: number | null = null;
+  buscaTexto = '';
+  opcoesEscolas: string[] = [];
+  opcoesResponsaveis: { usuarioId: number; nome: string }[] = [];
+  opcoesAutores: { usuarioId: number; nome: string }[] = [];
   contagens: CaixaEntradaContagens = { mencoes: 0, respostas: 0, aguardando: 0, respondidos: 0, naoVisualizados: 0, recentes: 0, comAnexos: 0, total: 0 };
   private comentariosMarcadosComoVistos = false;
   temMaisComentarios = false;
@@ -123,6 +130,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
 
   ngOnInit() {
     this.meuDiaService.inicializar();
+    this.carregarOpcoesFiltro();
     this.carregar();
 
     // tarefa criada em qualquer tela (botao "+ Criar") tambem entra no dashboard sem recarregar a pagina
@@ -162,7 +170,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
   }
 
   temFiltroAtivo(): boolean {
-    return !!(this.filtroInteracao || this.filtroTarefa);
+    return !!(this.filtroInteracao || this.filtroTarefa || this.filtroEscola || this.filtroResponsavel || this.filtroAutor || this.buscaTexto.trim());
   }
 
   descricaoFiltros(): string {
@@ -173,6 +181,10 @@ export class DashboardComponent implements OnInit, OnDestroy {
     if (this.filtroInteracao === 'respondidos') rotulos.push('Ja respondi');
     if (this.filtroTarefa === 'recentes') rotulos.push('Ultimas 24 horas');
     if (this.filtroTarefa === 'anexos') rotulos.push('Com anexos');
+    if (this.filtroEscola) rotulos.push('Escola: ' + this.filtroEscola);
+    if (this.filtroResponsavel) rotulos.push('Responsavel filtrado');
+    if (this.filtroAutor) rotulos.push('Autor filtrado');
+    if (this.buscaTexto.trim()) rotulos.push('Busca: ' + this.buscaTexto.trim());
     return rotulos.join(' + ');
   }
 
@@ -186,10 +198,47 @@ export class DashboardComponent implements OnInit, OnDestroy {
     this.recarregarCaixa();
   }
 
+  selecionarEscola(valor: string | null): void {
+    this.filtroEscola = valor && valor !== 'todos' ? valor : null;
+    this.recarregarCaixa();
+  }
+
+  selecionarResponsavel(valor: string | null): void {
+    const n = valor ? Number(valor) : NaN;
+    this.filtroResponsavel = Number.isFinite(n) && n > 0 ? n : null;
+    this.recarregarCaixa();
+  }
+
+  selecionarAutor(valor: string | null): void {
+    const n = valor ? Number(valor) : NaN;
+    this.filtroAutor = Number.isFinite(n) && n > 0 ? n : null;
+    this.recarregarCaixa();
+  }
+
+  aplicarBusca(): void {
+    this.recarregarCaixa();
+  }
+
+  carregarOpcoesFiltro(): void {
+    this.comentarioService.opcoesFiltroCaixa().subscribe({
+      next: r => {
+        this.opcoesEscolas = r.escolas || [];
+        this.opcoesResponsaveis = r.responsaveis || [];
+        this.opcoesAutores = r.autores || [];
+        this.cdr.markForCheck();
+      },
+      error: () => { },
+    });
+  }
+
   limparFiltros(): void {
     if (!this.temFiltroAtivo()) return;
     this.filtroInteracao = null;
     this.filtroTarefa = null;
+    this.filtroEscola = null;
+    this.filtroResponsavel = null;
+    this.filtroAutor = null;
+    this.buscaTexto = '';
     this.recarregarCaixa();
   }
 
@@ -201,6 +250,10 @@ export class DashboardComponent implements OnInit, OnDestroy {
       take: 20,
       interacao: this.filtroInteracao,
       tarefa: this.filtroTarefa,
+      escola: this.filtroEscola,
+      responsavel: this.filtroResponsavel,
+      autor: this.filtroAutor,
+      busca: this.buscaTexto.trim() || null,
     }).subscribe({
       next: r => {
         this.comentariosRecentes = [...this.comentariosRecentes, ...r.itens];
@@ -536,6 +589,10 @@ export class DashboardComponent implements OnInit, OnDestroy {
       take: 20,
       interacao: this.filtroInteracao,
       tarefa: this.filtroTarefa,
+      escola: this.filtroEscola,
+      responsavel: this.filtroResponsavel,
+      autor: this.filtroAutor,
+      busca: this.buscaTexto.trim() || null,
     }).subscribe({
       next: r => {
         this.comentariosRecentes = r.itens;
@@ -564,7 +621,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
     this.carregando = true;
     forkJoin({
       tarefas: this.tarefaService.listarDashboard(),
-      caixa: this.comentarioService.caixaDeEntrada({ take: 20, interacao: this.filtroInteracao, tarefa: this.filtroTarefa }),
+      caixa: this.comentarioService.caixaDeEntrada({ take: 20, interacao: this.filtroInteracao, tarefa: this.filtroTarefa, escola: this.filtroEscola, responsavel: this.filtroResponsavel, autor: this.filtroAutor, busca: this.buscaTexto.trim() || null }),
     }).subscribe({
       next: ({ tarefas, caixa }) => {
         this.todasTarefas = tarefas;

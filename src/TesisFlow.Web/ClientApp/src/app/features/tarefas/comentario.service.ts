@@ -17,7 +17,15 @@ export class ComentarioService {
     params.set('take', String(opcoes.take ?? 20));
     if (opcoes.interacao) params.set('interacao', opcoes.interacao);
     if (opcoes.tarefa) params.set('tarefa', opcoes.tarefa);
+    if (opcoes.escola) params.set('escola', opcoes.escola);
+    if (opcoes.responsavel) params.set('responsavel', String(opcoes.responsavel));
+    if (opcoes.autor) params.set('autor', String(opcoes.autor));
+    if (opcoes.busca) params.set('busca', opcoes.busca);
     return this.api.get<CaixaEntradaComentarios>(`Comentarios/caixa-de-entrada?${params.toString()}`);
+  }
+
+  opcoesFiltroCaixa(): Observable<{ escolas: string[]; responsaveis: { usuarioId: number; nome: string }[]; autores: { usuarioId: number; nome: string }[] }> {
+    return this.api.get<{ escolas: string[]; responsaveis: { usuarioId: number; nome: string }[]; autores: { usuarioId: number; nome: string }[] }>(`Comentarios/caixa-de-entrada/opcoes-filtro`);
   }
 
   listar(tarefaId: number, skip = 0, take = 10): Observable<{ comentarios: Comentario[]; temMais: boolean }> {
@@ -65,6 +73,10 @@ export interface CaixaEntradaOpcoes {
   take?: number;
   interacao?: FiltroInteracao | null;
   tarefa?: FiltroTarefa | null;
+  escola?: string | null;
+  responsavel?: number | null;
+  autor?: number | null;
+  busca?: string | null;
 }
 
 export interface CaixaEntradaContagens {

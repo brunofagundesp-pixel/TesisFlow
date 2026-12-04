@@ -92,12 +92,50 @@ namespace TesisFlow.Api.Controllers
             return Ok(recentes);
         }
 
+        [HttpGet("caixa-de-entrada/opcoes-filtro")]
+        public async Task<IActionResult> GetOpcoesFiltro()
+        {
+            var usuarioId = UsuarioAtual();
+            if (usuarioId <= 0) return Unauthorized();
+
+            var desde = DateTime.UtcNow.AddDays(-7);
+            var baseElegivel = _context.Comentarios.AsNoTracking()
+                .Where(c => c.Ativo && c.TarefaId != null && c.Tarefa!.Ativo && c.UsuarioId != usuarioId && c.DataCriacao >= desde);
+
+            var escolas = await baseElegivel
+                .Where(c => c.Tarefa!.ColegioNome != null && c.Tarefa!.ColegioNome != "")
+                .Select(c => c.Tarefa!.ColegioNome!)
+                .Distinct()
+                .OrderBy(x => x)
+                .ToListAsync();
+
+            var responsaveis = await _context.TarefaResponsaveis.AsNoTracking()
+                .Where(r => r.Tarefa.Ativo && r.Tarefa!.DataCriacao >= desde)
+                .Where(r => baseElegivel.Any(c => c.TarefaId == r.TarefaId))
+                .Select(r => new { r.UsuarioId, r.Usuario.Nome })
+                .Distinct()
+                .OrderBy(x => x.Nome)
+                .ToListAsync();
+
+            var autores = await baseElegivel
+                .Select(c => new { c.UsuarioId, c.Usuario.Nome })
+                .Distinct()
+                .OrderBy(x => x.Nome)
+                .ToListAsync();
+
+            return Ok(new { escolas, responsaveis, autores });
+        }
+
         [HttpGet("caixa-de-entrada")]
         public async Task<IActionResult> GetCaixaDeEntrada(
             [FromQuery] int skip = 0,
             [FromQuery] int take = 20,
             [FromQuery] string? interacao = null,
-            [FromQuery] string? tarefa = null)
+            [FromQuery] string? tarefa = null,
+            [FromQuery] string? escola = null,
+            [FromQuery] int? responsavel = null,
+            [FromQuery] int? autor = null,
+            [FromQuery] string? busca = null)
         {
             var usuarioId = UsuarioAtual();
             if (usuarioId <= 0) return Unauthorized();
@@ -118,6 +156,15 @@ namespace TesisFlow.Api.Controllers
 
             var baseElegivel = _context.Comentarios.AsNoTracking()
                 .Where(c => c.Ativo && c.TarefaId != null && c.Tarefa!.Ativo && c.UsuarioId != usuarioId && c.DataCriacao >= desde);
+
+            if (!string.IsNullOrWhiteSpace(escola))
+                baseElegivel = baseElegivel.Where(c => c.Tarefa!.ColegioNome != null && c.Tarefa.ColegioNome.Contains(escola));
+            if (responsavel.HasValue && responsavel.Value > 0)
+                baseElegivel = baseElegivel.Where(c => c.Tarefa!.TarefaResponsaveis.Any(r => r.UsuarioId == responsavel.Value));
+            if (autor.HasValue && autor.Value > 0)
+                baseElegivel = baseElegivel.Where(c => c.UsuarioId == autor.Value);
+            if (!string.IsNullOrWhiteSpace(busca))
+                baseElegivel = baseElegivel.Where(c => c.Texto.Contains(busca));
 
             var direcionadas = Direcionadas(baseElegivel, usuarioId, marcadorAspas, marcadorAspasSimples, marcadorNome);
             var elegiveis = Elegiveis(baseElegivel, usuarioId, marcadorAspas, marcadorAspasSimples, marcadorNome);
