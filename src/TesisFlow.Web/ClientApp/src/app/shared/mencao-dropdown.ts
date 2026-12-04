@@ -1,4 +1,4 @@
-import { Component, Input, Output, EventEmitter } from '@angular/core';
+import { Component, Input, Output, EventEmitter, HostListener, OnChanges, SimpleChanges } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { normalizarTexto } from '../core/utils/texto.util';
 
@@ -16,8 +16,8 @@ export interface MembroMencao {
     @if (visivel && filtrados.length > 0) {
       <div class="mencao-dropdown" [style.top.px]="top ?? 0" [style.left.px]="left ?? 0">
         <div class="mencao-header">Mencionar usuario</div>
-        @for (m of filtrados; track m.usuarioId) {
-          <div class="mencao-item" (click)="selecionar(m)">
+        @for (m of filtrados; track m.usuarioId; let i = $index) {
+          <div class="mencao-item" [class.mencao-item--ativo]="i === indiceSelecionado" (click)="selecionar(m)" (mouseenter)="indiceSelecionado = i">
             <span class="mencao-item-foto">{{ m.usuarioNome.charAt(0) }}</span>
             <div class="mencao-item-info">
               <span class="mencao-item-nome">{{ m.usuarioNome }}</span>
@@ -70,6 +70,10 @@ export interface MembroMencao {
       }
     }
 
+    .mencao-item--ativo {
+      background: var(--tf-primary-light, var(--tf-surface-hover));
+    }
+
     .mencao-item-foto {
       width: 32px;
       height: 32px;
@@ -99,7 +103,7 @@ export interface MembroMencao {
     }
   `],
 })
-export class MencaoDropdownComponent {
+export class MencaoDropdownComponent implements OnChanges {
   @Input() membros: MembroMencao[] = [];
   @Input() termo = '';
   @Input() visivel = false;
@@ -107,11 +111,48 @@ export class MencaoDropdownComponent {
   @Input() left: number | null = null;
 
   @Output() selecionado = new EventEmitter<MembroMencao>();
+  @Output() fechar = new EventEmitter<void>();
+
+  indiceSelecionado = 0;
+
+  ngOnChanges(changes: SimpleChanges) {
+    if (changes['termo'] || changes['visivel']) {
+      this.indiceSelecionado = 0;
+    }
+  }
 
   get filtrados(): MembroMencao[] {
     const t = normalizarTexto(this.termo);
     if (!t) return this.membros.slice(0, 10);
     return this.membros.filter(m => normalizarTexto(m.usuarioNome).includes(t));
+  }
+
+  @HostListener('document:keydown', ['$event'])
+  onKeydownGlobal(event: KeyboardEvent) {
+    if (!this.visivel || this.filtrados.length === 0) return;
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      this.indiceSelecionado = (this.indiceSelecionado + 1) % this.filtrados.length;
+      this.scrollAtivo();
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      this.indiceSelecionado = (this.indiceSelecionado - 1 + this.filtrados.length) % this.filtrados.length;
+      this.scrollAtivo();
+    } else if (event.key === 'Enter') {
+      event.preventDefault();
+      const m = this.filtrados[this.indiceSelecionado];
+      if (m) this.selecionar(m);
+    } else if (event.key === 'Escape') {
+      event.preventDefault();
+      this.fechar.emit();
+    }
+  }
+
+  private scrollAtivo() {
+    setTimeout(() => {
+      const el = document.querySelector('.mencao-item--ativo');
+      el?.scrollIntoView({ block: 'nearest' });
+    });
   }
 
   selecionar(m: MembroMencao) {

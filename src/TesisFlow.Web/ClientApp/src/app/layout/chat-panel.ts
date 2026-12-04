@@ -888,9 +888,12 @@ export class ChatPanelComponent implements OnInit, OnDestroy {
   }
 
   onKeydown(event: KeyboardEvent): void {
-    if (event.key === 'Enter' && !event.shiftKey && this.mostrarMencaoChat) {
-      const membro = this.sugestoesMencaoChat[0];
-      if (membro) { event.preventDefault(); this.selecionarMencaoChat(membro); return; }
+    if (this.mostrarMencaoChat) {
+      // navegacao/selecao tratadas pelo dropdown (setas/Enter/Esc)
+      if (event.key === 'Enter' || event.key === 'ArrowDown' || event.key === 'ArrowUp' || event.key === 'Escape') {
+        event.preventDefault();
+      }
+      return;
     }
     if (event.key === 'Enter' && !event.shiftKey) {
       event.preventDefault();

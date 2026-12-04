@@ -34,6 +34,11 @@ namespace TesisFlow.Core.Servicos.Notificacoes
             await _repositorio.MarcarComoLidaAsync(id);
         }
 
+        public async Task MarcarComoNaoLidaAsync(int id)
+        {
+            await _repositorio.MarcarComoNaoLidaAsync(id);
+        }
+
         public async Task MarcarTodasComoLidasAsync(int usuarioId)
         {
             await _repositorio.MarcarTodasComoLidasAsync(usuarioId);

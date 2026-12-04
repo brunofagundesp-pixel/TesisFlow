@@ -1,4 +1,5 @@
 import { Component, OnInit, OnDestroy, ChangeDetectorRef, HostListener } from '@angular/core';
+import { Subscription } from 'rxjs';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -29,13 +30,14 @@ import { baixarEventoIcs } from '../../core/utils/calendar.util';
 import { membrosEfetivos } from '../../core/utils/projeto.util';
 import { ReacaoPickerComponent } from '../../shared/reacao-picker';
 import { SubtarefasTarefaComponent } from './subtarefas-tarefa';
+import { ChecklistTarefaComponent } from './checklist-tarefa';
 
 interface EventoHistorico { icon: string; mensagem: string; autor: string; data: string; timestamp: number; }
 
 @Component({
   selector: 'app-tarefa-detalhe',
   standalone: true,
-  imports: [ReactiveFormsModule, RouterLink, MatFormFieldModule, MatInputModule, MatSelectModule, MatButtonModule, MatIconModule, MatExpansionModule, MatTooltipModule, DatePipe, ColegioSelectComponent, AuthUrlPipe, ReacaoPickerComponent, SubtarefasTarefaComponent],
+  imports: [ReactiveFormsModule, RouterLink, MatFormFieldModule, MatInputModule, MatSelectModule, MatButtonModule, MatIconModule, MatExpansionModule, MatTooltipModule, DatePipe, ColegioSelectComponent, AuthUrlPipe, ReacaoPickerComponent, SubtarefasTarefaComponent, ChecklistTarefaComponent],
   templateUrl: './tarefa-detalhe-page.html',
   styleUrl: './tarefa-detalhe-page.scss',
 })
@@ -65,6 +67,8 @@ export class TarefaDetalheComponent implements OnInit, OnDestroy {
   categorias: Categoria[] = [];
   membros: ProjetoMembro[] = [];
   private loaded = { comentarios: false, anexos: false, historico: false };
+  private routeSub?: Subscription;
+  private cargaAtual = 0;
 
   contentHeight = 600;
 
@@ -73,8 +77,17 @@ export class TarefaDetalheComponent implements OnInit, OnDestroy {
   @HostListener('window:resize') onResize() { this.calcHeight(); }
 
   ngOnDestroy() {
+    this.routeSub?.unsubscribe();
     document.querySelectorAll('.app-main, .app-content, .mat-drawer-content, mat-sidenav-content')
       .forEach(el => (el as HTMLElement).style.overflow = '');
+  }
+
+  podeEditar(): boolean {
+    if (this.auth.isMaster()) return true;
+    const uid = this.auth.usuario()?.id;
+    if (uid == null || !this.tarefa) return false;
+    if (this.tarefa.criadorId === uid) return true;
+    return (this.tarefa.responsaveis || []).some((r: any) => r.id === uid);
   }
 
   constructor(
@@ -93,23 +106,65 @@ export class TarefaDetalheComponent implements OnInit, OnDestroy {
     this.calcHeight();
     document.querySelectorAll('.app-main, .app-content, .mat-drawer-content, mat-sidenav-content')
       .forEach(el => (el as HTMLElement).style.overflow = 'hidden');
-    const chave = this.route.snapshot.paramMap.get('chave') || '';
-    this.tarefaService.obterPorChave(chave).subscribe(t => {
-      this.tarefa = t;
-      this.notificacaoService.marcarTarefaLida(t.id);
-      this.categoriaService.listarPorProjeto(t.projetoId).subscribe(c => this.categorias = c);
-      this.form = this.fb.group({
-        titulo: [t.titulo, [Validators.required, Validators.maxLength(300)]],
-        descricao: [t.descricao || '', Validators.maxLength(5000)],
-        status: [t.status, Validators.required], prioridade: [t.prioridade, Validators.required],
-        tipo: [t.tipo, Validators.required], responsavelIds: [t.responsaveis.map(r => r.id)],
-        colegio: [t.colegioId ? { id: t.colegioId, nome: t.colegioNome || '' } : null],
-        contatoNome: [t.contatoNome || ''],
-        dataEntrega: [toDateTimeLocal(t.dataEntrega)],
-      });
-      this.anexosExpandidos = false;
-      this.carregarComentarios(); this.carregarAnexos(); this.carregarHistorico();
-      this.projetoService.obter(t.projetoId).subscribe(p => this.membros = membrosEfetivos(p, this.auth.usuario()));
+
+    // O Angular reaproveita a mesma instancia ao navegar entre /tarefas/:chave.
+    this.routeSub = this.route.paramMap.subscribe(params => {
+      const chave = params.get('chave') || '';
+      if (chave) this.carregarTarefa(chave);
+    });
+  }
+
+  private resetarEstado(): void {
+    this.carregando = true;
+    this.comentarios = [];
+    this.anexos = [];
+    this.historico = [];
+    this.comentariosSkip = 0;
+    this.temMaisComentarios = false;
+    this.carregandoMaisComentarios = false;
+    this.editandoDescricao = false;
+    this.editandoComentarioId = null;
+    this.respondendoComentarioId = null;
+    this.novoComentarioHtml = '';
+    this.reacoesMap = {};
+    this.minhaReacao = {};
+    this.anexosExpandidos = false;
+    this.loaded = { comentarios: false, anexos: false, historico: false };
+  }
+
+  private carregarTarefa(chave: string): void {
+    const carga = ++this.cargaAtual;
+
+    this.resetarEstado();
+
+    this.tarefaService.obterPorChave(chave).subscribe({
+      next: t => {
+        // Ignora resposta antiga se o usuario ja navegou para outra tarefa.
+        if (carga !== this.cargaAtual) return;
+
+        this.tarefa = t;
+        this.notificacaoService.marcarTarefaLida(t.id);
+        this.categoriaService.listarPorProjeto(t.projetoId).subscribe(c => {
+          if (carga === this.cargaAtual) this.categorias = c;
+        });
+        this.form = this.fb.group({
+          titulo: [t.titulo, [Validators.required, Validators.maxLength(300)]],
+          descricao: [t.descricao || '', Validators.maxLength(5000)],
+          status: [t.status, Validators.required], prioridade: [t.prioridade, Validators.required],
+          tipo: [t.tipo, Validators.required], responsavelIds: [t.responsaveis.map(r => r.id)],
+          colegio: [t.colegioId ? { id: t.colegioId, nome: t.colegioNome || '' } : null],
+          contatoNome: [t.contatoNome || ''],
+          dataEntrega: [toDateTimeLocal(t.dataEntrega)],
+        });
+        if (!this.podeEditar()) this.form.disable();
+        this.carregarComentarios(); this.carregarAnexos(); this.carregarHistorico();
+        this.projetoService.obter(t.projetoId).subscribe(p => {
+          if (carga === this.cargaAtual) this.membros = membrosEfetivos(p, this.auth.usuario());
+        });
+      },
+      error: () => {
+        if (carga === this.cargaAtual) this.carregando = false;
+      },
     });
   }
 

@@ -13,6 +13,8 @@ import { MatDialogModule, MAT_DIALOG_DATA, MatDialogRef } from '@angular/materia
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { SlicePipe, DatePipe } from '@angular/common';
 import { Atendimento, STATUS_CONTATO_OPTIONS } from './clientes-data';
+import { AtividadeAtendimentoComponent } from './atividade-atendimento';
+import { HistoricoAtendimentoEvento, HistoricoAtendimentoService } from './historico-atendimento.service';
 import { AuthUrlPipe } from '../../core/auth-url';
 import { ClienteApiService } from './cliente-api.service';
 import { TarefaService } from '../tarefas/tarefa.service';
@@ -36,7 +38,7 @@ interface EventoHistorico {
     MatFormFieldModule, MatInputModule, MatSelectModule,
     MatExpansionModule, MatTooltipModule,
     FormsModule, SlicePipe, DatePipe, TextFieldModule, MatSnackBarModule,
-    AuthUrlPipe, RouterLink,
+    AuthUrlPipe, RouterLink, AtividadeAtendimentoComponent,
   ],
   templateUrl: './atendimento-dialog.html',
   styleUrl: './atendimento-dialog.scss',
@@ -62,6 +64,7 @@ export class AtendimentoDialogComponent implements OnInit {
     private historicoService: HistoricoTarefaService,
     private anexoService: AnexoService,
     private clienteApiService: ClienteApiService,
+    private historicoAtendimentoService: HistoricoAtendimentoService,
     private snackbar: MatSnackBar,
   ) {
     this.editando = { ...data.atendimento };
@@ -153,7 +156,34 @@ export class AtendimentoDialogComponent implements OnInit {
     this.dialogRef.close();
   }
 
+  private detectarAlteracoes(): HistoricoAtendimentoEvento[] {
+    const antes = this.data.atendimento;
+    const depois = this.editando;
+    const eventos: HistoricoAtendimentoEvento[] = [];
+    const labelStatus = (v: number) => STATUS_CONTATO_OPTIONS.find(s => s.value === v)?.label ?? String(v ?? '');
+
+    const add = (campo: string, valorAntigo: string, valorNovo: string) => {
+      if ((valorAntigo ?? '') === (valorNovo ?? '')) return;
+      eventos.push({
+        atendimentoId: antes.id,
+        campo,
+        valorAntigo: valorAntigo || null,
+        valorNovo: valorNovo || null,
+        usuarioId: 0,
+      });
+    };
+
+    add('Titulo', antes.titulo, depois.titulo);
+    add('Descricao', antes.descricao, depois.descricao);
+    add('Status', labelStatus(antes.idStatusContato), labelStatus(depois.idStatusContato));
+    add('Contato', antes.nomeContato, depois.nomeContato);
+    add('Protocolo', antes.protocolo, depois.protocolo);
+
+    return eventos;
+  }
+
   salvar() {
+    const eventos = this.detectarAlteracoes();
     const payload = {
       idContato: this.editando.id,
       idColegio: this.data.idColegio,
@@ -166,7 +196,12 @@ export class AtendimentoDialogComponent implements OnInit {
     };
 
     this.clienteApiService.salvarContato(payload).subscribe({
-      next: () => this.dialogRef.close(this.editando),
+      next: () => {
+        if (eventos.length > 0) {
+          this.historicoAtendimentoService.registrar(eventos).subscribe({ error: () => {} });
+        }
+        this.dialogRef.close(this.editando);
+      },
       error: (err) => {
         console.error('Erro ao salvar atendimento', err);
         this.snackbar.open('Não foi possível salvar o atendimento.', 'OK', { duration: 4000 });

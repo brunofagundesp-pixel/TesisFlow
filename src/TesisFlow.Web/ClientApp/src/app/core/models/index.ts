@@ -162,7 +162,8 @@ export interface SprintSave {
 export interface Comentario {
   id: number;
   texto: string;
-  tarefaId: number;
+  tarefaId?: number;
+  atendimentoId?: number;
   usuarioId: number;
   usuarioNome: string;
   usuarioFoto?: string;
@@ -173,7 +174,8 @@ export interface Comentario {
 
 export interface ComentarioSave {
   texto: string;
-  tarefaId: number;
+  tarefaId?: number;
+  atendimentoId?: number;
   usuarioId: number;
   comentarioPaiId?: number;
 }
@@ -257,4 +259,13 @@ export interface Reacao {
 export interface ReacaoSave {
   emoji: string;
   usuarioId: number;
+}
+
+export interface ChecklistItem {
+  id: number;
+  tarefaId: number;
+  texto: string;
+  concluido: boolean;
+  ordem: number;
+  dataCriacao: string;
 }

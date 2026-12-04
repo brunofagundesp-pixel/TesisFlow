@@ -135,6 +135,20 @@
   border-radius: 999px;
 }
 
+.dashboard-tab-novos {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.15rem;
+  font-size: 0.68rem;
+  font-weight: 700;
+  background: var(--tf-danger-bg);
+  color: var(--tf-danger);
+  padding: 0.05rem 0.4rem 0.05rem 0.3rem;
+  border-radius: 999px;
+
+  mat-icon { font-size: 0.8rem; width: 0.8rem; height: 0.8rem; }
+}
+
 .dashboard-main--comentarios {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 300px;
@@ -284,21 +298,26 @@
 }
 
 .comentarios-lista {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
+  columns: 2;
+  column-gap: 1rem;
 }
 
 .comentario-card {
+  break-inside: avoid;
   display: flex;
   flex-direction: column;
   gap: 0.6rem;
   padding: 0.9rem 1.1rem;
+  margin-bottom: 1rem;
   background: var(--tf-surface);
   border: 1px solid var(--tf-border);
   border-left: 3px solid var(--tf-primary);
   border-radius: 10px;
   color: var(--tf-text-body);
+}
+
+.comentario-card--respondido {
+  border-left-color: var(--tf-success);
 }
 
 .comentario-card-topo {
@@ -342,6 +361,45 @@
   font-size: 0.85rem;
   font-weight: 650;
   color: var(--tf-text-primary);
+}
+
+.comentario-autor-linha {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+.comentario-novo {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 0.05rem 0.45rem 0.05rem 0.3rem;
+  border-radius: 999px;
+  background: var(--tf-primary-light);
+  color: var(--tf-primary);
+  font-size: 0.64rem;
+  font-weight: 700;
+  line-height: 1.4;
+  cursor: default;
+
+  mat-icon { font-size: 0.85rem; width: 0.85rem; height: 0.85rem; }
+}
+
+.comentario-respondido {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 0.05rem 0.45rem 0.05rem 0.3rem;
+  border-radius: 999px;
+  background: var(--tf-success-bg);
+  color: var(--tf-success);
+  font-size: 0.64rem;
+  font-weight: 700;
+  line-height: 1.4;
+  cursor: default;
+
+  mat-icon { font-size: 0.85rem; width: 0.85rem; height: 0.85rem; }
 }
 
 .comentario-contexto {
@@ -913,6 +971,10 @@
 
 @media (max-width: 720px) {
   .projetos-grid {
+    columns: 1;
+  }
+
+  .comentarios-lista {
     columns: 1;
   }
 

@@ -44,6 +44,36 @@ namespace TesisFlow.Core.Servicos.Comentarios
             return (principais.Concat(respostas).ToList(), temMais);
         }
 
+        public async Task<(IEnumerable<Comentario> Comentarios, bool TemMais)> ObterPorAtendimentoPaginadoAsync(int atendimentoId, int skip, int take)
+        {
+            var principais = await _context.Comentarios
+                .AsNoTracking()
+                .Include(c => c.Usuario)
+                .Where(c => c.AtendimentoId == atendimentoId && c.Ativo && c.ComentarioPaiId == null)
+                .OrderByDescending(c => c.DataCriacao)
+                .Skip(skip)
+                .Take(take + 1)
+                .ToListAsync();
+
+            var temMais = principais.Count > take;
+            if (temMais) principais = principais.Take(take).ToList();
+
+            var ids = principais.Select(c => c.Id).ToList();
+
+            var respostas = new List<Comentario>();
+            if (ids.Count > 0)
+            {
+                respostas = await _context.Comentarios
+                    .AsNoTracking()
+                    .Include(c => c.Usuario)
+                    .Where(c => c.AtendimentoId == atendimentoId && c.Ativo && c.ComentarioPaiId != null && EF.Constant(ids).Contains(c.ComentarioPaiId.Value))
+                    .OrderBy(c => c.DataCriacao)
+                    .ToListAsync();
+            }
+
+            return (principais.Concat(respostas).ToList(), temMais);
+        }
+
         public async Task<Comentario?> ObterPorIdAsync(int id)
         {
             return await _context.Comentarios
@@ -60,7 +90,11 @@ namespace TesisFlow.Core.Servicos.Comentarios
 
         public async Task<Comentario> AtualizarAsync(Comentario comentario)
         {
-            _context.Comentarios.Update(comentario);
+            // Evita marcar o grafo inteiro (Usuario/Tarefa/Respostas) como modificado: o que muda é só o texto.
+            if (_context.Entry(comentario).State == EntityState.Detached)
+                _context.Comentarios.Attach(comentario);
+
+            _context.Entry(comentario).Property(c => c.Texto).IsModified = true;
             await _context.SaveChangesAsync();
             return comentario;
         }

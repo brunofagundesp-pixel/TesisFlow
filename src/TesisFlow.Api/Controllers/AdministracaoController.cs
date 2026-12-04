@@ -78,7 +78,7 @@ public class AdministracaoController : ControllerBase
         if (ateExclusivo.HasValue) tarefasPeriodo = tarefasPeriodo.Where(t => t.DataCriacao < ateExclusivo.Value);
 
         var comentariosRecentes = _db.Comentarios.AsNoTracking()
-            .Where(c => c.Ativo && tarefasPeriodo.Select(t => t.Id).Contains(c.TarefaId));
+            .Where(c => c.Ativo && c.TarefaId != null && tarefasPeriodo.Select(t => t.Id).Contains(c.TarefaId.Value));
         if (usuarioId.HasValue && string.Equals(vinculo, "comentou", StringComparison.OrdinalIgnoreCase))
             comentariosRecentes = comentariosRecentes.Where(c => c.UsuarioId == usuarioId.Value);
 

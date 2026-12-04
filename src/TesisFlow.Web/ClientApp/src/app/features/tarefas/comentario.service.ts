@@ -24,6 +24,14 @@ export class ComentarioService {
     return this.api.get<{ comentarios: Comentario[]; temMais: boolean }>(`Comentarios/tarefa/${tarefaId}?skip=${skip}&take=${take}`);
   }
 
+  listarPorAtendimento(atendimentoId: number, skip = 0, take = 10): Observable<{ comentarios: Comentario[]; temMais: boolean }> {
+    return this.api.get<{ comentarios: Comentario[]; temMais: boolean }>(`Comentarios/atendimento/${atendimentoId}?skip=${skip}&take=${take}`);
+  }
+
+  marcarVisualizados(comentarioIds: number[]): Observable<void> {
+    return this.api.post<void>('Comentarios/visualizacoes', { comentarioIds });
+  }
+
   criar(dto: ComentarioSave): Observable<Comentario> {
     return this.api.post<Comentario>('Comentarios', dto);
   }
@@ -49,7 +57,7 @@ export class ComentarioService {
   }
 }
 
-export type FiltroInteracao = 'mencoes' | 'respostas' | 'aguardando';
+export type FiltroInteracao = 'mencoes' | 'respostas' | 'aguardando' | 'respondidos';
 export type FiltroTarefa = 'recentes' | 'anexos';
 
 export interface CaixaEntradaOpcoes {
@@ -63,6 +71,8 @@ export interface CaixaEntradaContagens {
   mencoes: number;
   respostas: number;
   aguardando: number;
+  respondidos: number;
+  naoVisualizados: number;
   recentes: number;
   comAnexos: number;
   total: number;
@@ -89,6 +99,9 @@ export interface ComentarioCaixa {
   membros: { usuarioId: number; usuarioNome: string; usuarioFoto?: string }[];
   mencionouVoce: boolean;
   respondeuAoSeuComentario: boolean;
+  respondi: boolean;
+  minhaRespostaData?: string | null;
+  visualizado: boolean;
   comentouNaSuaTarefa: boolean;
   temAnexo: boolean;
 }

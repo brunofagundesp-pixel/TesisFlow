@@ -31,6 +31,7 @@ import { membrosEfetivos } from '../../core/utils/projeto.util';
 import { ReacaoPickerComponent } from '../../shared/reacao-picker';
 import { Router, RouterLink } from '@angular/router';
 import { SubtarefasTarefaComponent } from '../tarefas/subtarefas-tarefa';
+import { ChecklistTarefaComponent } from '../tarefas/checklist-tarefa';
 
 interface EventoHistorico {
   icon: string;
@@ -53,6 +54,7 @@ interface EventoHistorico {
     AuthUrlPipe,
     ReacaoPickerComponent,
     SubtarefasTarefaComponent,
+    ChecklistTarefaComponent,
     RouterLink,
   ],
   templateUrl: './tarefa-detalhe-sidebar.html',
@@ -60,6 +62,14 @@ interface EventoHistorico {
 })
 export class TarefaDetalheSidebarComponent implements OnChanges, OnDestroy {
   @Input() tarefa!: Tarefa;
+
+  podeEditar(): boolean {
+    if (this.auth.isMaster()) return true;
+    const uid = this.auth.usuario()?.id;
+    if (uid == null) return false;
+    if (this.tarefa.criadorId === uid) return true;
+    return (this.tarefa.responsaveis || []).some((r: any) => r.id === uid);
+  }
   @Output() fechar = new EventEmitter<void>();
   @Output() alterado = new EventEmitter<void>();
 
@@ -201,6 +211,8 @@ export class TarefaDetalheSidebarComponent implements OnChanges, OnDestroy {
       contatoNome: [this.tarefa.contatoNome || ''],
       dataEntrega: [toDateTimeLocal(this.tarefa.dataEntrega)],
     });
+
+    if (!this.podeEditar()) this.form.disable();
 
     this.inicial = {
       titulo: this.tarefa.titulo,
@@ -419,21 +431,30 @@ export class TarefaDetalheSidebarComponent implements OnChanges, OnDestroy {
     const editor = document.querySelector('.novo-comentario-editor .editor-content') as HTMLElement;
     if (!editor) return;
 
-    const html = editor.innerHTML;
     const termo = this.escapeRegex(this.mencaoTermo);
     const mencaoHtml = `<span data-mention="${membro.usuarioId}" class="mencao-tag">@${membro.usuarioNome}</span>&nbsp;`;
-    const novoHtml = html.replace(new RegExp(`@${termo}$`), mencaoHtml);
+    const html = editor.innerHTML;
+    // preserva quebras finais (<br>) para nao perder a posicao do cursor
+    const trailingMatch = html.match(/(<br\s*\/?>|\s)+$/i);
+    const trailing = trailingMatch ? trailingMatch[0] : '';
+    const core = trailing ? html.slice(0, html.length - trailing.length) : html;
+    const novoCore = core.replace(new RegExp(`@${termo}$`), mencaoHtml);
+    const novoHtml = novoCore + trailing;
 
     editor.innerHTML = novoHtml;
     this.novoComentarioHtml = novoHtml;
 
-    editor.focus();
-    const range = document.createRange();
-    range.selectNodeContents(editor);
-    range.collapse(false);
-    const sel = window.getSelection();
-    sel?.removeAllRanges();
-    sel?.addRange(range);
+    setTimeout(() => {
+      editor.innerHTML = novoHtml;
+      this.novoComentarioHtml = novoHtml;
+      editor.focus();
+      const range = document.createRange();
+      range.selectNodeContents(editor);
+      range.collapse(false);
+      const sel = window.getSelection();
+      sel?.removeAllRanges();
+      sel?.addRange(range);
+    });
   }
 
   private escapeRegex(s: string): string {

@@ -16,10 +16,11 @@ import { debounceTime, distinctUntilChanged, switchMap, Subscription, of, EMPTY,
 import { AuthService } from '../core/services/auth.service';
 import { AuthUrlPipe } from '../core/auth-url';
 import { ThemeService } from '../core/services/theme.service';
-import { NotificacaoService, Notificacao } from '../core/services/notificacao.service';
+import { NotificacaoService, Notificacao, FILTROS_NOTIFICACAO } from '../core/services/notificacao.service';
 import { ChatService } from '../core/services/chat.service';
 import { CallService } from '../core/services/call.service';
 import { MeuDiaService } from '../core/services/meu-dia.service';
+import { ParaVoceComentariosService } from '../core/services/para-voce-comentarios.service';
 import { ProjetoService } from '../features/projetos/projeto.service';
 import { QuadroConfiguracaoService } from '../features/projetos/quadro-configuracao.service';
 import { TarefaService } from '../features/tarefas/tarefa.service';
@@ -33,7 +34,7 @@ import { TarefaDetalheModalComponent } from '../features/projetos/tarefa-detalhe
 import { normalizarTexto } from '../core/utils/texto.util';
 import { ChatPanelComponent } from './chat-panel';
 import { CallModalComponent } from './call-modal';
-import { Projeto, ProjetoSave, Tarefa, StatusTarefa, TarefaSave } from '../core/models';
+import { Projeto, ProjetoSave, Tarefa, StatusTarefa, TarefaSave, QuadroConfiguracao } from '../core/models';
 
 const STATUS_LABEL: Record<number, string> = {
   [StatusTarefa.Backlog]: 'Backlog',
@@ -81,6 +82,9 @@ export class AppLayoutComponent implements OnInit, OnDestroy {
 
   mostrarNotificacoes = signal(false);
   chatAberto = signal(false);
+  menuNotificacaoId = signal<number | null>(null);
+
+  readonly filtrosNotificacao = FILTROS_NOTIFICACAO;
 
   get notificacoesFiltradas(): Notificacao[] {
     return this.notificacaoService.notificacoesFiltradas;
@@ -88,6 +92,86 @@ export class AppLayoutComponent implements OnInit, OnDestroy {
 
   get naoLidasCount(): number {
     return this.notificacaoService.naoLidasCount;
+  }
+
+  get gruposNotificacoes(): { rotulo: string; itens: Notificacao[] }[] {
+    const inicioHoje = new Date();
+    inicioHoje.setHours(0, 0, 0, 0);
+
+    const inicioOntem = new Date(inicioHoje);
+    inicioOntem.setDate(inicioOntem.getDate() - 1);
+
+    const inicioSemana = new Date(inicioHoje);
+    inicioSemana.setDate(inicioSemana.getDate() - 6);
+
+    const hoje: Notificacao[] = [];
+    const ontem: Notificacao[] = [];
+    const semana: Notificacao[] = [];
+    const anteriores: Notificacao[] = [];
+
+    for (const n of this.notificacoesFiltradas) {
+      const dia = new Date(n.data);
+      dia.setHours(0, 0, 0, 0);
+
+      if (dia >= inicioHoje) hoje.push(n);
+      else if (dia >= inicioOntem) ontem.push(n);
+      else if (dia >= inicioSemana) semana.push(n);
+      else anteriores.push(n);
+    }
+
+    return [
+      { rotulo: 'Hoje', itens: hoje },
+      { rotulo: 'Ontem', itens: ontem },
+      { rotulo: 'Esta semana', itens: semana },
+      { rotulo: 'Anteriores', itens: anteriores },
+    ].filter(g => g.itens.length > 0);
+  }
+
+  iconeNotificacao(tipo: string): string {
+    switch (tipo) {
+      case 'atendimento': return 'headset_mic';
+      case 'financeiro': return 'payments';
+      case 'diario': return 'menu_book';
+      case 'tarefa': return 'task_alt';
+      case 'mencao': return 'chat';
+      case 'comentario': return 'forum';
+      case 'atribuicao': return 'person_add';
+      case 'prazo': return 'event';
+      case 'convite': return 'group_add';
+      case 'retorno': return 'event_repeat';
+      default: return 'settings';
+    }
+  }
+
+  chaveNotificacao(n: Notificacao): string | null {
+    if (!n.link || !n.link.startsWith('/tarefas/')) return null;
+    return n.link.split('/').filter(Boolean).pop() ?? null;
+  }
+
+  rotuloDataNotificacao(data: Date): string {
+    const agora = new Date();
+    const diffMin = Math.floor((agora.getTime() - data.getTime()) / 60000);
+    if (diffMin < 1) return 'Agora';
+    if (diffMin < 60) return `Há ${diffMin} min`;
+
+    const inicioHoje = new Date();
+    inicioHoje.setHours(0, 0, 0, 0);
+
+    const hora = data.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+
+    if (data >= inicioHoje) {
+      const horas = Math.floor(diffMin / 60);
+      return `Há ${horas} h`;
+    }
+
+    const inicioOntem = new Date(inicioHoje);
+    inicioOntem.setDate(inicioOntem.getDate() - 1);
+    if (data >= inicioOntem) return `Ontem, às ${hora}`;
+
+    const dia = data.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+    return data.getFullYear() === agora.getFullYear()
+      ? `${dia}, ${hora}`
+      : data.toLocaleDateString('pt-BR');
   }
 
   naoLidasPorProjeto(projetoId: number): number {
@@ -109,6 +193,7 @@ export class AppLayoutComponent implements OnInit, OnDestroy {
   carregando = false;
   hoveredTarefa: Tarefa | null = null;
   private searchSub!: Subscription;
+  private paraVocePoll?: ReturnType<typeof setInterval>;
   private searchColegiosSub!: Subscription;
   private ultimoTermoApi = '';
 
@@ -137,6 +222,10 @@ export class AppLayoutComponent implements OnInit, OnDestroy {
     [StatusTarefa.Feito, 'Concluido'],
     [StatusTarefa.Cancelado, 'Cancelado'],
   ];
+
+  get termoBusca(): string {
+    return (this.searchControl.value ?? '').trim();
+  }
 
   get filtroCount(): number {
     let c = this.filtroProjetos.size + this.filtroResponsavel.size + this.filtroCategoria.size + this.filtroStatus.size;
@@ -217,6 +306,17 @@ export class AppLayoutComponent implements OnInit, OnDestroy {
     this.relatadasPorMim = false;
   }
 
+  limparBuscaEFiltros() {
+    this.limparFiltros();
+    this.resultados = [];
+    this.colegiosFiltrados = [];
+    this.ultimoTermoApi = '';
+    this.carregando = false;
+    // sem emitEvent: o valueChanges reabriria o dropdown 150ms depois
+    this.searchControl.setValue('', { emitEvent: false });
+    this.mostrarDropdown = false;
+  }
+
   constructor(
     public auth: AuthService,
     public theme: ThemeService,
@@ -224,6 +324,7 @@ export class AppLayoutComponent implements OnInit, OnDestroy {
     public chatService: ChatService,
     public callService: CallService,
     public meuDiaService: MeuDiaService,
+    public paraVoceComentarios: ParaVoceComentariosService,
     private projetoService: ProjetoService,
     private quadroService: QuadroConfiguracaoService,
     private tarefaService: TarefaService,
@@ -240,6 +341,8 @@ export class AppLayoutComponent implements OnInit, OnDestroy {
     this.chatService.inicializar();
     this.callService.inicializar();
     this.meuDiaService.inicializar();
+    this.paraVoceComentarios.recarregar();
+    this.paraVocePoll = setInterval(() => this.paraVoceComentarios.recarregar(), 60000);
 
     this.searchSub = this.searchControl.valueChanges.pipe(
       debounceTime(150),
@@ -257,10 +360,12 @@ export class AppLayoutComponent implements OnInit, OnDestroy {
           return of([]);
         }
 
-        if (this.resultados.length > 0 && termo.startsWith(this.ultimoTermoApi)) {
+        if (this.resultados.length > 0 && normalizarTexto(termo).startsWith(normalizarTexto(this.ultimoTermoApi))) {
+          const q = normalizarTexto(termo);
           const r = this.resultados.filter(t =>
-            t.titulo.toLowerCase().includes(termo) ||
-            (t.descricao?.toLowerCase() ?? '').includes(termo)
+            normalizarTexto(t.titulo).includes(q) ||
+            normalizarTexto(t.descricao ?? '').includes(q) ||
+            normalizarTexto(t.chave ?? '').includes(q)
           );
           return of(r);
         }
@@ -296,6 +401,7 @@ export class AppLayoutComponent implements OnInit, OnDestroy {
   ngOnDestroy() {
     this.searchSub?.unsubscribe();
     this.searchColegiosSub?.unsubscribe();
+    if (this.paraVocePoll) clearInterval(this.paraVocePoll);
   }
 
   onInputFocus() {
@@ -510,10 +616,17 @@ export class AppLayoutComponent implements OnInit, OnDestroy {
   }
 
   toggleNotificacoes() {
+    this.menuNotificacaoId.set(null);
     this.mostrarNotificacoes.update(v => !v);
   }
 
+  abrirMenuNotificacao(event: Event, notif: Notificacao): void {
+    event.stopPropagation();
+    this.menuNotificacaoId.update(id => id === notif.id ? null : notif.id);
+  }
+
   navegarNotificacao(notif: Notificacao) {
+    this.menuNotificacaoId.set(null);
     if (notif.link) {
       this.mostrarNotificacoes.set(false);
       this.router.navigateByUrl(notif.link);
@@ -541,6 +654,13 @@ export class AppLayoutComponent implements OnInit, OnDestroy {
 
   @HostListener('document:click', ['$event'])
   fecharNotificacoes(event: MouseEvent) {
+    if (this.menuNotificacaoId() !== null) {
+      const alvo = event.target as HTMLElement;
+      if (!alvo.closest('.notificacao-item-menu') && !alvo.closest('.notificacao-item-menu-btn')) {
+        this.menuNotificacaoId.set(null);
+      }
+    }
+
     if (this.mostrarNotificacoes()) {
       const target = event.target as HTMLElement;
       if (target.closest('.notificacao-btn') || target.closest('.notificacao-panel')) return;
@@ -562,14 +682,22 @@ export class AppLayoutComponent implements OnInit, OnDestroy {
     const projeto = projetoId ? this.projetos.find(p => p.id === projetoId) : undefined;
     const colegioMatch = this.router.url.match(/^\/clientes\/(\d+)/);
     const colegio = colegioMatch ? this.colegios.find(c => c.id === Number(colegioMatch[1])) : undefined;
-    const dialogRef = this.dialog.open(GlobalTaskDialogComponent, {
-      width: '640px',
-      data: { criadorId: this.auth.usuario()!.id, projetoId, projeto, colegio: colegio ? { id: colegio.id, nome: colegio.nome } : null },
-    });
 
-    dialogRef.afterClosed().subscribe(result => {
-      if (result) {
-        result.status = StatusTarefa.Backlog;
+    const abrir = (colunas?: QuadroConfiguracao[]) => {
+      const dialogRef = this.dialog.open(GlobalTaskDialogComponent, {
+        width: '640px',
+        data: {
+          criadorId: this.auth.usuario()!.id,
+          projetoId,
+          projeto,
+          colunas,
+          colegio: colegio ? { id: colegio.id, nome: colegio.nome } : null,
+        },
+      });
+
+      dialogRef.afterClosed().subscribe(result => {
+        if (!result) return;
+
         this.tarefaService.criar(result).subscribe({
           next: tarefa => {
             const estavaNoMeuDia = this.router.url.startsWith('/meu-dia');
@@ -586,12 +714,24 @@ export class AppLayoutComponent implements OnInit, OnDestroy {
               this.meuDiaService.recarregar();
             }
 
-            if (!estavaNoMeuDia) this.router.navigate(['/projetos', result.projetoId, 'kanban']);
+            // Já no kanban do projeto: o proprio kanban recebe tarefaCriada$ e insere o card.
+            const jaNoKanban = !!result.projetoId && this.router.url.startsWith(`/projetos/${result.projetoId}/kanban`);
+            if (!estavaNoMeuDia && !jaNoKanban) this.router.navigate(['/projetos', result.projetoId, 'kanban']);
           },
           error: err => console.error('Erro ao criar tarefa:', err),
         });
-      }
-    });
+      });
+    };
+
+    // Sem as colunas do projeto o dialogo cai no status padrao e o card pode nascer na coluna errada.
+    if (projetoId) {
+      this.quadroService.listarPorProjeto(projetoId).subscribe({
+        next: colunas => abrir(colunas),
+        error: () => abrir(),
+      });
+    } else {
+      abrir();
+    }
   }
 
   abrirNovoProjeto() {

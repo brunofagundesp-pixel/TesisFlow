@@ -59,6 +59,20 @@ namespace TesisFlow.Api.Controllers
             return Ok();
         }
 
+        [HttpPut("{id}/nao-lida")]
+        public async Task<IActionResult> MarcarNaoLida(int id)
+        {
+            var usuarioId = UsuarioAtual();
+            var notificacao = await _context.Notificacoes.FirstOrDefaultAsync(n => n.Id == id);
+            if (notificacao == null) return NotFound();
+
+            if (notificacao.TargetUserId != null && notificacao.TargetUserId != usuarioId && !User.IsInRole("Admin"))
+                return Forbid();
+
+            await _servico.MarcarComoNaoLidaAsync(id);
+            return Ok();
+        }
+
         [HttpPut("usuario/{usuarioId}/lidas")]
         public async Task<IActionResult> MarcarTodasLidas(int usuarioId)
         {

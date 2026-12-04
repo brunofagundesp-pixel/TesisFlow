@@ -140,7 +140,14 @@
           </div>
         </mat-expansion-panel>
 
-        <app-subtarefas-tarefa [tarefa]="tarefa" (abrir)="abrirSubtarefa($event)"></app-subtarefas-tarefa>
+        <div class="coluna-direita">
+          <div class="subtarefas-metade">
+            <app-subtarefas-tarefa [tarefa]="tarefa" [somenteLeitura]="!podeEditar()" (abrir)="abrirSubtarefa($event)"></app-subtarefas-tarefa>
+          </div>
+          <div class="subtarefas-metade">
+            <app-checklist-tarefa [tarefa]="tarefa" [somenteLeitura]="!podeEditar()"></app-checklist-tarefa>
+          </div>
+        </div>
 
         <mat-expansion-panel [expanded]="true" class="atividade-panel" togglePosition="before">
           <mat-expansion-panel-header>
@@ -173,6 +180,7 @@
                 [top]="mencaoTop"
                 [left]="mencaoLeft"
                 (selecionado)="inserirMencao($event)"
+                (fechar)="mostrarMencaoDropdown = false"
               ></app-mencao-dropdown>
             </div>
 

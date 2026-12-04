@@ -33,6 +33,8 @@ namespace TesisFlow.Core.Servicos.Notificacoes
             TargetUserId = n.TargetUserId,
             TarefaId = n.TarefaId,
             ProjetoId = n.ProjetoId,
+            ProjetoNome = n.Tarefa != null ? n.Tarefa.Projeto?.Nome : n.Projeto?.Nome,
+            TarefaStatus = n.Tarefa != null ? (int?)n.Tarefa.Status : null,
         };
     }
 }

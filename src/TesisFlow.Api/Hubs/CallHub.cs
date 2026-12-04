@@ -42,6 +42,23 @@ namespace TesisFlow.Api.Hubs
             await base.OnDisconnectedAsync(exception);
         }
 
+        /// <summary>
+        /// Só considera a pessoa "em chamada" se a sala dela realmente existe e tem
+        /// outra pessoa. Sala abandonada (o outro lado caiu/fechou a aba) deixava a
+        /// pessoa travada como ocupada e nenhuma chamada nova tocava para ela.
+        /// </summary>
+        private static bool EmChamadaAtiva(int usuarioId)
+        {
+            if (!PresenceStore.EmChamada.TryGetValue(usuarioId, out var sala))
+                return false;
+
+            if (_rooms.TryGetValue(sala, out var membros) && membros.Contains(usuarioId) && membros.Count > 1)
+                return true;
+
+            PresenceStore.EmChamada.TryRemove(usuarioId, out _);
+            return false;
+        }
+
         public async Task<object> CriarSalaGrupo(List<int> participantIds, string iniciadorNome)
         {
             var callerId = Context.GetHttpContext()?.Request.Query["userId"];
@@ -50,9 +67,9 @@ namespace TesisFlow.Api.Hubs
 
             var ocupados = new List<object>();
             var disponiveis = new List<int>();
-            foreach (var pid in participantIds)
+            foreach (var pid in participantIds.Where(p => p != uid).Distinct())
             {
-                if (PresenceStore.EmChamada.ContainsKey(pid))
+                if (EmChamadaAtiva(pid))
                     ocupados.Add(new { id = pid, nome = await NomeAsync(pid) });
                 else
                     disponiveis.Add(pid);
@@ -111,9 +128,15 @@ namespace TesisFlow.Api.Hubs
             if (_rooms.TryGetValue(roomId, out var set))
             {
                 set.Remove(uid);
-                if (set.Count == 0) _rooms.TryRemove(roomId, out _);
+                // Ninguém mais na sala: encerra e libera todo mundo dela.
+                if (set.Count <= 1)
+                {
+                    _rooms.TryRemove(roomId, out _);
+                    foreach (var membro in set) PresenceStore.EmChamada.TryRemove(membro, out _);
+                }
                 await Clients.Group($"room_{roomId}").SendAsync("ParticipanteSaiu", roomId, uid);
             }
+            PresenceStore.EmChamada.TryRemove(uid, out _);
 
             PresenceStore.EmChamada.TryRemove(uid, out _);
             PresenceStore.Status[uid] = "online";
@@ -122,7 +145,7 @@ namespace TesisFlow.Api.Hubs
 
         public async Task<bool> AdicionarParticipanteSala(string roomId, int userId)
         {
-            if (PresenceStore.EmChamada.ContainsKey(userId))
+            if (EmChamadaAtiva(userId))
             {
                 var nome = await NomeAsync(userId);
                 await Clients.Group($"room_{roomId}").SendAsync("ParticipanteOcupado", userId, nome);
@@ -188,14 +211,22 @@ namespace TesisFlow.Api.Hubs
 
         private async Task SairDeTodasAsSalasAsync(int uid)
         {
-            var roomId = string.Empty;
-            PresenceStore.EmChamada.TryRemove(uid, out roomId);
+            PresenceStore.EmChamada.TryRemove(uid, out _);
             PresenceStore.Status[uid] = "online";
 
-            if (!string.IsNullOrEmpty(roomId) && _rooms.TryGetValue(roomId, out var set))
+            // Remove quem caiu de TODAS as salas, mesmo que ele nunca tenha entrado
+            // formalmente (ex.: quem ligou e fechou a aba). Sem isso a sala ficava
+            // com 2 membros "fantasma" e o outro lado nunca mais recebia ligação.
+            foreach (var (roomId, membros) in _rooms)
             {
-                set.Remove(uid);
-                if (set.Count == 0) _rooms.TryRemove(roomId, out _);
+                if (!membros.Remove(uid)) continue;
+
+                if (membros.Count <= 1)
+                {
+                    _rooms.TryRemove(roomId, out _);
+                    foreach (var membro in membros) PresenceStore.EmChamada.TryRemove(membro, out _);
+                }
+
                 await Clients.Group($"room_{roomId}").SendAsync("ParticipanteSaiu", roomId, uid);
             }
 

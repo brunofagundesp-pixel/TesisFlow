@@ -10,5 +10,8 @@ namespace TesisFlow.Modelo.Entidades
         public int? TargetUserId { get; set; }
         public int? TarefaId { get; set; }
         public int? ProjetoId { get; set; }
+
+        public Tarefa? Tarefa { get; set; }
+        public Projeto? Projeto { get; set; }
     }
 }

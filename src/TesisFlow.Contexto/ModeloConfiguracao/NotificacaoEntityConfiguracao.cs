@@ -17,6 +17,18 @@ namespace TesisFlow.Contexto.ModeloConfiguracao
             builder.Property(n => n.TarefaId);
             builder.Property(n => n.ProjetoId);
 
+            builder.HasOne(n => n.Tarefa)
+                .WithMany()
+                .HasForeignKey(n => n.TarefaId)
+                .IsRequired(false)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            builder.HasOne(n => n.Projeto)
+                .WithMany()
+                .HasForeignKey(n => n.ProjetoId)
+                .IsRequired(false)
+                .OnDelete(DeleteBehavior.SetNull);
+
             builder.HasIndex(n => n.TargetUserId);
             builder.HasIndex(n => n.TarefaId);
             builder.HasIndex(n => n.ProjetoId);

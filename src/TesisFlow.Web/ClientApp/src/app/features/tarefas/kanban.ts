@@ -118,6 +118,7 @@ export class KanbanComponent implements OnInit, OnDestroy {
   private paramsSub?: Subscription;
 
   todasTarefas: Tarefa[] = [];
+  private tarefaCriadaSub?: Subscription;
   tarefasFiltradas: Tarefa[] = [];
   somenteMinhas = false;
   termoBusca = '';
@@ -218,6 +219,13 @@ export class KanbanComponent implements OnInit, OnDestroy {
 
   ngOnInit() {
     this.meuDiaService.inicializar();
+    this.tarefaCriadaSub = this.tarefaService.tarefaCriada$.subscribe(tarefa => {
+      if (!this.projeto || tarefa.projetoId !== this.projeto.id) return;
+      if (this.todasTarefas.some(t => t.id === tarefa.id)) return;
+      this.todasTarefas = [...this.todasTarefas, tarefa];
+      this.aplicarFiltros();
+      this.cdr.detectChanges();
+    });
     this.paramsSub = this.route.params.pipe(
       switchMap(params => {
         const id = Number(params['id']);
@@ -259,6 +267,7 @@ export class KanbanComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy() {
+    this.tarefaCriadaSub?.unsubscribe();
     this.paramsSub?.unsubscribe();
     this.resizeObserver?.disconnect();
   }

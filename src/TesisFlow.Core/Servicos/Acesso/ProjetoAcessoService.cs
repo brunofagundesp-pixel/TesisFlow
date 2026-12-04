@@ -31,5 +31,17 @@ namespace TesisFlow.Core.Servicos.Acesso
             if (projetoId == 0) return false;
             return await PodeAcessarProjetoAsync(projetoId, usuarioId);
         }
+
+        public async Task<bool> PodeEditarTarefaAsync(int tarefaId, int usuarioId)
+        {
+            var tarefa = await _context.Tarefas
+                .Include(t => t.TarefaResponsaveis)
+                .FirstOrDefaultAsync(t => t.Id == tarefaId);
+
+            if (tarefa == null) return false;
+            if (tarefa.CriadorId == usuarioId) return true;
+            if (tarefa.TarefaResponsaveis.Any(r => r.UsuarioId == usuarioId)) return true;
+            return false;
+        }
     }
 }

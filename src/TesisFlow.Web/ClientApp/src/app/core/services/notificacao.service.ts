@@ -10,11 +10,13 @@ export interface Notificacao {
   descricao: string;
   data: Date;
   lida: boolean;
-  tipo: 'atendimento' | 'financeiro' | 'diario' | 'sistema' | 'tarefa' | 'mencao' | 'atribuicao' | 'prazo' | 'convite' | 'retorno';
+  tipo: 'atendimento' | 'financeiro' | 'diario' | 'sistema' | 'tarefa' | 'mencao' | 'atribuicao' | 'prazo' | 'convite' | 'retorno' | 'comentario';
   link?: string;
   targetUserId?: number;
   tarefaId?: number;
   projetoId?: number;
+  projetoNome?: string | null;
+  tarefaStatus?: number | null;
 }
 
 interface NotificacaoRaw {
@@ -29,7 +31,40 @@ interface NotificacaoRaw {
   targetUserId?: number;
   tarefaId?: number;
   projetoId?: number;
+  projetoNome?: string | null;
+  tarefaStatus?: number | null;
 }
+
+export const STATUS_NOTIFICACAO_LABEL: Record<number, string> = {
+  1: 'Backlog',
+  2: 'A Fazer',
+  3: 'Em Andamento',
+  4: 'Revisao',
+  5: 'Concluido',
+  6: 'Cancelado',
+};
+
+export type TipoFiltroNotificacao = 'todas' | 'nao-lidas' | 'mencoes' | 'atribuicoes' | 'status' | 'comentarios' | 'prazo';
+
+export type OrdenacaoNotificacao = 'recentes' | 'antigas';
+
+export interface FiltroNotificacao {
+  id: TipoFiltroNotificacao;
+  rotulo: string;
+  /** Tipos de notificacao abrangidos pelo filtro (null = todos). */
+  tipos: string[] | null;
+  somenteNaoLidas?: boolean;
+}
+
+export const FILTROS_NOTIFICACAO: FiltroNotificacao[] = [
+  { id: 'todas', rotulo: 'Todas', tipos: null },
+  { id: 'nao-lidas', rotulo: 'Não lidas', tipos: null, somenteNaoLidas: true },
+  { id: 'mencoes', rotulo: 'Menções', tipos: ['mencao'] },
+  { id: 'atribuicoes', rotulo: 'Atribuições', tipos: ['atribuicao'] },
+  // "tarefa" e o tipo usado quando outro responsavel move a tarefa de status.
+  { id: 'status', rotulo: 'Alterações', tipos: ['tarefa'] },
+  { id: 'prazo', rotulo: 'Prazo', tipos: ['prazo'] },
+];
 
 function normalizar(n: NotificacaoRaw): Notificacao {
   return {
@@ -43,6 +78,8 @@ function normalizar(n: NotificacaoRaw): Notificacao {
     targetUserId: n.targetUserId,
     tarefaId: n.tarefaId,
     projetoId: n.projetoId,
+    projetoNome: n.projetoNome ?? null,
+    tarefaStatus: n.tarefaStatus ?? null,
   };
 }
 
@@ -58,19 +95,72 @@ export class NotificacaoService {
   private _notificacoes = signal<Notificacao[]>([]);
 
   readonly notificacoes = this._notificacoes.asReadonly();
-  readonly apenasNaoLidas = signal(false);
+  readonly filtroTipo = signal<TipoFiltroNotificacao>('todas');
+  readonly filtroStatus = signal<number | null>(null);
+  readonly ordenacao = signal<OrdenacaoNotificacao>('recentes');
+  readonly carregando = signal(true);
+  readonly erro = signal(false);
+  readonly marcandoTodas = signal(false);
 
   constructor() {
     this.notificationSound.preload = 'auto';
   }
 
+  private get filtroAtual(): FiltroNotificacao {
+    return FILTROS_NOTIFICACAO.find(f => f.id === this.filtroTipo()) ?? FILTROS_NOTIFICACAO[0];
+  }
+
+  /** Filtros de tipo que possuem dados reais na lista carregada. */
+  get filtrosDisponiveis(): FiltroNotificacao[] {
+    const lista = this._notificacoes().filter(n => n.tipo !== 'comentario');
+    return FILTROS_NOTIFICACAO.filter(f =>
+      f.tipos == null || lista.some(n => f.tipos!.includes(n.tipo))
+    );
+  }
+
   get notificacoesFiltradas(): Notificacao[] {
-    const lista = this._notificacoes();
-    return this.apenasNaoLidas() ? lista.filter(n => !n.lida) : lista;
+    const filtro = this.filtroAtual;
+    const status = this.filtroStatus();
+    const lista = this._notificacoes().filter(n => n.tipo !== 'comentario' &&
+      (filtro.tipos == null || filtro.tipos.includes(n.tipo)) &&
+      (!filtro.somenteNaoLidas || !n.lida) &&
+      (status == null || n.tarefaStatus === status)
+    );
+
+    return [...lista].sort((a, b) =>
+      this.ordenacao() === 'antigas'
+        ? a.data.getTime() - b.data.getTime()
+        : b.data.getTime() - a.data.getTime()
+    );
+  }
+
+  get statusDisponiveis(): number[] {
+    const set = new Set<number>();
+    for (const n of this._notificacoes()) {
+      if (n.tarefaStatus != null) set.add(n.tarefaStatus);
+    }
+    return [...set].sort((a, b) => a - b);
+  }
+
+  rotuloStatus(status: number): string {
+    return STATUS_NOTIFICACAO_LABEL[status] ?? `Status ${status}`;
   }
 
   get naoLidasCount(): number {
-    return this._notificacoes().filter(n => !n.lida).length;
+    return this._notificacoes().filter(n => !n.lida && n.tipo !== 'comentario').length;
+  }
+
+  temFiltroAtivo(): boolean {
+    return this.filtroTipo() !== 'todas' || this.filtroStatus() !== null;
+  }
+
+  limparFiltros(): void {
+    this.filtroTipo.set('todas');
+    this.filtroStatus.set(null);
+  }
+
+  alternarOrdenacao(): void {
+    this.ordenacao.update(o => (o === 'recentes' ? 'antigas' : 'recentes'));
   }
 
   inicializar(): void {
@@ -78,12 +168,27 @@ export class NotificacaoService {
     if (!userId) return;
 
     this.desbloquearAudio();
-
-    this.http.get<NotificacaoRaw[]>(`/api/Notificacoes/usuario/${userId}`).subscribe(notifs => {
-      this._notificacoes.set(notifs.map(normalizar));
-    });
-
+    this.carregar();
     this.conectarSignalR(userId);
+  }
+
+  carregar(): void {
+    const userId = this.auth.usuario()?.id;
+    if (!userId) return;
+
+    this.carregando.set(true);
+    this.erro.set(false);
+
+    this.http.get<NotificacaoRaw[]>(`/api/Notificacoes/usuario/${userId}`).subscribe({
+      next: notifs => {
+        this._notificacoes.set(notifs.map(normalizar));
+        this.carregando.set(false);
+      },
+      error: () => {
+        this.erro.set(true);
+        this.carregando.set(false);
+      },
+    });
   }
 
   private desbloquearAudio(): void {
@@ -143,17 +248,32 @@ export class NotificacaoService {
   }
 
   alternarLida(id: number): void {
-    this.http.put(`/api/Notificacoes/${id}/lida`, {}).subscribe(() => {
-      this._notificacoes.update(lista => lista.map(n => n.id === id ? { ...n, lida: !n.lida } : n));
+    const atual = this._notificacoes().find(n => n.id === id);
+    if (!atual) return;
+
+    const novoStatus = !atual.lida;
+    const rota = novoStatus ? 'lida' : 'nao-lida';
+
+    this.http.put(`/api/Notificacoes/${id}/${rota}`, {}).subscribe({
+      next: () => {
+        this._notificacoes.update(lista =>
+          lista.map(n => n.id === id ? { ...n, lida: novoStatus } : n)
+        );
+      },
     });
   }
 
   marcarTodasLidas(): void {
     const userId = this.auth.usuario()?.id;
-    if (!userId) return;
+    if (!userId || this.marcandoTodas()) return;
 
-    this.http.put(`/api/Notificacoes/usuario/${userId}/lidas`, {}).subscribe(() => {
-      this._notificacoes.update(lista => lista.map(n => ({ ...n, lida: true })));
+    this.marcandoTodas.set(true);
+    this.http.put(`/api/Notificacoes/usuario/${userId}/lidas`, {}).subscribe({
+      next: () => {
+        this._notificacoes.update(lista => lista.map(n => ({ ...n, lida: true })));
+        this.marcandoTodas.set(false);
+      },
+      error: () => this.marcandoTodas.set(false),
     });
   }
 

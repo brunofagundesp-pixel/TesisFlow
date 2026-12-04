@@ -13,7 +13,7 @@
       <span class="toolbar-spacer"></span>
 
       <div class="toolbar-center">
-        <div class="toolbar-search" [class.toolbar-search--open]="mostrarDropdown && temResultados">
+        <div class="toolbar-search" [class.toolbar-search--open]="mostrarDropdown">
           <mat-icon class="toolbar-search-icon">search</mat-icon>
           <input
             type="text"
@@ -27,22 +27,22 @@
 
           @if (mostrarDropdown) {
             <div class="toolbar-search-dropdown">
-              @if (carregando) {
-                <div class="search-loading">
-                  <mat-spinner diameter="24" color="accent"></mat-spinner>
-                  <span>Buscando...</span>
-                </div>
-              } @else if (!temResultados) {
-                <div class="search-empty">
-                  @if ((searchControl.value ?? '').trim().length < 2) {
-                    <p>Digite pelo menos 2 caracteres para buscar</p>
+              <div class="dropdown-columns">
+                <div class="dropdown-results">
+                  @if (carregando) {
+                    <div class="search-loading">
+                      <mat-spinner diameter="24" color="accent"></mat-spinner>
+                      <span>Buscando...</span>
+                    </div>
+                  } @else if (!temResultados) {
+                    <div class="search-empty">
+                      @if (termoBusca.length < 2) {
+                        <p>Digite pelo menos 2 caracteres para buscar</p>
+                      } @else {
+                        <p>Nenhum resultado encontrado</p>
+                      }
+                    </div>
                   } @else {
-                    <p>Nenhum resultado encontrado</p>
-                  }
-                </div>
-              } @else {
-                <div class="dropdown-columns">
-                  <div class="dropdown-results">
                   @if (colegiosFiltrados.length > 0) {
                     <div class="search-section-title">Escolas</div>
                     @for (colegio of colegiosFiltrados; track colegio.id) {
@@ -107,6 +107,7 @@
                     </div>
                   }
                   }
+                  }
                 </div>
 
                 <div class="dropdown-filters">
@@ -160,13 +161,12 @@
                     }
                   </div>
 
-                  @if (filtroCount > 0) {
-                    <button class="filter-clear-btn" (click)="limparFiltros()">Limpar filtros</button>
+                  @if (filtroCount > 0 || termoBusca.length > 0) {
+                    <button class="filter-clear-btn" (click)="limparBuscaEFiltros()">Limpar busca e filtros</button>
                   }
                 </div>
               </div>
-            }
-          </div>
+            </div>
           }
         </div>
 
@@ -205,50 +205,174 @@
           <div class="notificacao-backdrop" (click)="mostrarNotificacoes.set(false)"></div>
           <div class="notificacao-panel">
             <div class="notificacao-panel-header">
-              <span class="notificacao-panel-titulo">Notificações</span>
-              <div class="notificacao-panel-actions">
-                <label class="notificacao-toggle" (click)="notificacaoService.apenasNaoLidas.update(v => !v)">
-                  <span class="notificacao-toggle-track" [class.active]="notificacaoService.apenasNaoLidas()">
-                    <span class="notificacao-toggle-thumb"></span>
-                  </span>
-                  <span class="notificacao-toggle-label">Não lidas</span>
-                </label>
-                <button class="notificacao-action-btn" (click)="notificacaoService.marcarTodasLidas()" title="Marcar todas como lidas">
-                  <mat-icon>done_all</mat-icon>
-                </button>
+              <div class="notificacao-panel-titulo-grupo">
+                <span class="notificacao-panel-titulo">Notificações</span>
+                <span class="notificacao-panel-sub">{{ naoLidasCount }} não lidas</span>
               </div>
+              <button
+                type="button"
+                class="notificacao-marcar-todas"
+                [disabled]="naoLidasCount === 0 || notificacaoService.marcandoTodas()"
+                (click)="notificacaoService.marcarTodasLidas()">
+                <mat-icon>done_all</mat-icon>
+                {{ notificacaoService.marcandoTodas() ? 'Marcando...' : 'Marcar todas como lidas' }}
+              </button>
+            </div>
+
+            <div class="notificacao-tipos" role="tablist" aria-label="Filtrar notificações por tipo">
+              @for (f of notificacaoService.filtrosDisponiveis; track f.id) {
+                <button
+                  type="button"
+                  role="tab"
+                  class="notificacao-tipo-tab"
+                  [class.notificacao-tipo-tab--ativo]="notificacaoService.filtroTipo() === f.id"
+                  [attr.aria-selected]="notificacaoService.filtroTipo() === f.id"
+                  (click)="notificacaoService.filtroTipo.set(f.id)">
+                  {{ f.rotulo }}
+                </button>
+              }
+            </div>
+
+            <div class="notificacao-filtros">
+              <div class="notificacao-filtros-bloco">
+                <span class="notificacao-filtros-rotulo">Status da tarefa</span>
+                @if (notificacaoService.statusDisponiveis.length > 0) {
+                  <div class="notificacao-filtros-chips">
+                    <button type="button" class="notificacao-chip" [class.notificacao-chip--ativo]="notificacaoService.filtroStatus() === null" (click)="notificacaoService.filtroStatus.set(null)">Todos</button>
+                    @for (s of notificacaoService.statusDisponiveis; track s) {
+                      <button type="button" class="notificacao-chip" [class]="'notificacao-chip s-' + s" [class.notificacao-chip--ativo]="notificacaoService.filtroStatus() === s" (click)="notificacaoService.filtroStatus.set(notificacaoService.filtroStatus() === s ? null : s)">
+                        {{ notificacaoService.rotuloStatus(s) }}
+                      </button>
+                    }
+                  </div>
+                } @else {
+                  <span class="notificacao-filtros-vazio">Nenhuma tarefa relacionada</span>
+                }
+              </div>
+
+              <button
+                type="button"
+                class="notificacao-ordenacao"
+                (click)="notificacaoService.alternarOrdenacao()"
+                [attr.aria-label]="'Ordenar por data: ' + (notificacaoService.ordenacao() === 'recentes' ? 'mais recentes' : 'mais antigas')">
+                <mat-icon>swap_vert</mat-icon>
+                {{ notificacaoService.ordenacao() === 'recentes' ? 'Mais recentes' : 'Mais antigas' }}
+              </button>
             </div>
 
             <div class="notificacao-panel-body">
-              @if (notificacoesFiltradas.length > 0) {
-                @for (n of notificacoesFiltradas; track n.id) {
-                  <div class="notificacao-card" [class.notificacao-card--lida]="n.lida" [class.notificacao-card--link]="!!n.link" (click)="navegarNotificacao(n)">
-                    <div class="notificacao-card-icon" [class.icon-atendimento]="n.tipo === 'atendimento'" [class.icon-financeiro]="n.tipo === 'financeiro'" [class.icon-diario]="n.tipo === 'diario'" [class.icon-sistema]="n.tipo === 'sistema'" [class.icon-tarefa]="n.tipo === 'tarefa'" [class.icon-mencao]="n.tipo === 'mencao'" [class.icon-atribuicao]="n.tipo === 'atribuicao'" [class.icon-prazo]="n.tipo === 'prazo'" [class.icon-convite]="n.tipo === 'convite'" [class.icon-retorno]="n.tipo === 'retorno'">
-                      <mat-icon>{{ n.tipo === 'atendimento' ? 'headset_mic' : n.tipo === 'financeiro' ? 'payments' : n.tipo === 'diario' ? 'menu_book' : n.tipo === 'tarefa' ? 'task_alt' : n.tipo === 'mencao' ? 'chat' : n.tipo === 'atribuicao' ? 'person_add' : n.tipo === 'prazo' ? 'event' : n.tipo === 'convite' ? 'group_add' : n.tipo === 'retorno' ? 'event_repeat' : 'settings' }}</mat-icon>
+              @if (notificacaoService.carregando()) {
+                <div class="notificacao-skeleton" aria-label="Carregando notificações">
+                  @for (i of [1,2,3,4]; track i) {
+                    <div class="notificacao-skeleton-item">
+                      <div class="notificacao-skeleton-icone"></div>
+                      <div class="notificacao-skeleton-linhas">
+                        <div class="notificacao-skeleton-linha w-70"></div>
+                        <div class="notificacao-skeleton-linha w-45"></div>
+                      </div>
                     </div>
-                    <div class="notificacao-card-content">
-                      <span class="notificacao-card-titulo">{{ n.titulo }}</span>
-                      <span class="notificacao-card-desc">{{ n.descricao }}</span>
-                      @if (n.link) {
-                        <span class="notificacao-card-chave">{{ n.link.split('/').pop() }}</span>
-                      }
-                      @if (n.tipo === 'convite' && !n.lida) {
-                        <div class="notificacao-card-actions">
-                          <button class="notif-btn notif-btn--aceitar" (click)="$event.stopPropagation(); aceitarConvite(n)">Aceitar</button>
-                          <button class="notif-btn notif-btn--recusar" (click)="$event.stopPropagation(); recusarConvite(n)">Recusar</button>
+                  }
+                </div>
+              } @else if (notificacaoService.erro()) {
+                <div class="notificacao-empty">
+                  <mat-icon>cloud_off</mat-icon>
+                  <span>Não foi possível carregar as notificações.</span>
+                  <button type="button" class="notificacao-empty-limpar" (click)="notificacaoService.carregar()">Tentar novamente</button>
+                </div>
+              } @else if (notificacoesFiltradas.length > 0) {
+                @for (grupo of gruposNotificacoes; track grupo.rotulo) {
+                  <div class="notificacao-grupo">
+                    <div class="notificacao-grupo-header">
+                      <span>{{ grupo.rotulo }}</span>
+                      <span class="notificacao-grupo-count">{{ grupo.itens.length }}</span>
+                    </div>
+
+                    @for (n of grupo.itens; track n.id) {
+                      <article
+                        [class]="'notificacao-item tipo-' + n.tipo"
+                        [class.notificacao-item--nao-lida]="!n.lida"
+                        [class.notificacao-item--clicavel]="!!n.link"
+                        [attr.tabindex]="n.link ? 0 : null"
+                        [attr.role]="n.link ? 'button' : null"
+                        (click)="navegarNotificacao(n)"
+                        (keydown.enter)="navegarNotificacao(n)">
+
+                        <span [class]="'notificacao-item-icone tipo-' + n.tipo">
+                          <mat-icon>{{ iconeNotificacao(n.tipo) }}</mat-icon>
+                        </span>
+
+                        <div class="notificacao-item-conteudo">
+                          <div class="notificacao-item-topo">
+                            <span class="notificacao-item-titulo">{{ n.titulo }}</span>
+                            <time class="notificacao-item-data">{{ rotuloDataNotificacao(n.data) }}</time>
+                          </div>
+
+                          @if (n.descricao) {
+                            <span class="notificacao-item-desc">{{ n.descricao }}</span>
+                          }
+
+                          @if (n.tarefaStatus != null || chaveNotificacao(n) || n.projetoNome) {
+                            <div class="notificacao-item-meta">
+                              @if (n.tarefaStatus != null) {
+                                <span [class]="'notificacao-card-status s-' + n.tarefaStatus">{{ notificacaoService.rotuloStatus(n.tarefaStatus) }}</span>
+                              }
+                              @if (chaveNotificacao(n); as chave) {
+                                <button type="button" class="notificacao-item-chave notificacao-item-chave--link" (click)="$event.stopPropagation(); navegarNotificacao(n)" [attr.aria-label]="'Abrir tarefa ' + chave">{{ chave }}</button>
+                              }
+                              @if (n.projetoNome) {
+                                <span class="notificacao-item-projeto">{{ n.projetoNome }}</span>
+                              }
+                            </div>
+                          }
+
+                          @if (n.tipo === 'convite' && !n.lida) {
+                            <div class="notificacao-item-acoes">
+                              <button class="notif-btn notif-btn--aceitar" (click)="$event.stopPropagation(); aceitarConvite(n)">Aceitar</button>
+                              <button class="notif-btn notif-btn--recusar" (click)="$event.stopPropagation(); recusarConvite(n)">Recusar</button>
+                            </div>
+                          }
                         </div>
-                      }
-                      <span class="notificacao-card-data">{{ n.data | date:'dd/MM/yyyy HH:mm' }}</span>
-                    </div>
-                    <button class="notificacao-card-mark" (click)="$event.stopPropagation(); notificacaoService.alternarLida(n.id)" [class.mark-lida]="n.lida" title="Marcar como {{ n.lida ? 'não lida' : 'lida' }}">
-                      <span class="mark-dot"></span>
-                    </button>
+
+                        <div class="notificacao-item-lado">
+                          @if (!n.lida) {
+                            <span class="notificacao-item-nao-lida" title="Não lida" aria-label="Não lida"></span>
+                          }
+                          <div class="notificacao-item-menu-anchor">
+                            <button
+                              type="button"
+                              class="notificacao-item-menu-btn"
+                              [attr.aria-expanded]="menuNotificacaoId() === n.id"
+                              aria-haspopup="menu"
+                              [attr.aria-label]="'Ações da notificação: ' + n.titulo"
+                              (click)="abrirMenuNotificacao($event, n)">
+                              <mat-icon>more_vert</mat-icon>
+                            </button>
+
+                            @if (menuNotificacaoId() === n.id) {
+                              <div class="notificacao-item-menu" role="menu" (click)="$event.stopPropagation()">
+                              <button type="button" role="menuitem" [disabled]="!n.link" (click)="navegarNotificacao(n)">
+                                <mat-icon>open_in_new</mat-icon>
+                                Abrir tarefa
+                              </button>
+                              <button type="button" role="menuitem" (click)="notificacaoService.alternarLida(n.id); menuNotificacaoId.set(null)">
+                                <mat-icon>{{ n.lida ? 'mark_email_unread' : 'done' }}</mat-icon>
+                                {{ n.lida ? 'Marcar como não lida' : 'Marcar como lida' }}
+                              </button>
+                            </div>
+                          }
+                        </div>
+                        </div>
+                      </article>
+                    }
                   </div>
                 }
               } @else {
                 <div class="notificacao-empty">
-                  <mat-icon>notifications_off</mat-icon>
-                  <span>Nenhuma notificação</span>
+                  <mat-icon>{{ notificacaoService.temFiltroAtivo() ? 'filter_alt_off' : 'notifications_off' }}</mat-icon>
+                  <span>{{ notificacaoService.temFiltroAtivo() ? 'Nenhuma notificação com esses filtros.' : 'Você não tem notificações por aqui.' }}</span>
+                  @if (notificacaoService.temFiltroAtivo()) {
+                    <button type="button" class="notificacao-empty-limpar" (click)="notificacaoService.limparFiltros()">Limpar filtros</button>
+                  }
                 </div>
               }
 
@@ -355,6 +479,11 @@
              [matTooltip]="!sidebarOpen() ? 'Para voce' : null" matTooltipPosition="right">
             <mat-icon>inbox</mat-icon>
             <span class="sidebar-text">Para voce</span>
+            @if (paraVoceComentarios.novos() > 0) {
+              <span class="sidebar-badge sidebar-badge--comentario" title="Comentarios novos">
+                <mat-icon>chat_bubble</mat-icon>
+              </span>
+            }
           </a>
 
           <a mat-list-item routerLink="/clientes" routerLinkActive="active" class="sidebar-link"

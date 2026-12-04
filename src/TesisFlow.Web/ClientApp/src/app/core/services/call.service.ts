@@ -18,6 +18,12 @@ interface CallState {
   compartilhandoTela: boolean;
 }
 
+// Reconexão infinita com backoff limitado: sem isso a conexão do hub de chamadas
+// morria de vez (e a pessoa parava de receber ligações) até dar F5.
+const politicaReconexao: signalR.IRetryPolicy = {
+  nextRetryDelayInMilliseconds: ctx => Math.min(1000 * Math.pow(1.6, ctx.previousRetryCount), 30000),
+};
+
 const ICE_SERVERS: RTCConfiguration = {
   iceServers: [
     { urls: 'stun:stun.l.google.com:19302' },
@@ -52,6 +58,7 @@ export class CallService {
   private timerInterval: any;
   private ringtoneAudio: HTMLAudioElement | null = null;
   private participantTimeouts = new Map<number, any>();
+  private reconexaoTimer: ReturnType<typeof setInterval> | null = null;
 
   readonly callState = signal<CallState>({ status: 'idle', roomId: '', participants: [], duracao: '00:00', mutado: false, compartilhandoTela: false });
   readonly mostrarModal = signal(false);
@@ -87,7 +94,7 @@ export class CallService {
       .withUrl(`/hubs/chamadas?userId=${userId}`, {
         accessTokenFactory: () => obterToken() ?? '',
       })
-      .withAutomaticReconnect()
+      .withAutomaticReconnect(politicaReconexao)
       .build();
 
     this.hubConnection.on('ChamadaGrupoRecebida', (roomId: string, iniciadorId: number, iniciadorNome: string, participants: any[]) => {
@@ -154,6 +161,18 @@ export class CallService {
         ...s,
         participants: s.participants.filter(p => p.userId !== userId),
       }));
+
+      const s = this.callState();
+      const meuId = this.auth.usuario()?.id;
+      const restantes = s.participants.filter(p => p.userId !== meuId);
+
+      // Não sobrou ninguém na sala: a chamada acabou. Sem isto o app ficava
+      // "em chamada" para sempre e o servidor marcava a pessoa como ocupada,
+      // fazendo com que nenhuma ligação nova tocasse nela.
+      if (s.roomId === roomId && restantes.length === 0 && s.status !== 'idle') {
+        if (s.status === 'emAndamento') this.enviarSairSala();
+        this.limparChamada();
+      }
     });
 
     this.hubConnection.on('ParticipanteOcupado', (userId: number, nome: string) => {
@@ -167,16 +186,27 @@ export class CallService {
       this.limparChamada();
     });
 
-    this.hubConnection.onclose(async () => {
-      for (let i = 0; i < 5; i++) {
-        try {
-          await new Promise(r => setTimeout(r, 3000));
-          await this.hubConnection?.start();
-          break;
-        } catch { /* tenta novamente */ }
-      }
+    this.hubConnection.onclose(() => {
+      // Uma chamada não sobrevive à queda da conexão: encerra localmente
+      // para não ficar com microfone aberto/modal travado.
+      if (this.callState().status !== 'idle') this.limparChamada();
+      this.manterReconexao(userId);
     });
     this.hubConnection.start().catch(err => console.warn('Call SignalR erro:', err));
+  }
+
+  private manterReconexao(userId: number): void {
+    if (this.reconexaoTimer) return;
+
+    this.reconexaoTimer = setInterval(async () => {
+      const conn = this.hubConnection;
+      if (!conn || conn.state !== signalR.HubConnectionState.Disconnected) return;
+      try {
+        await conn.start();
+      } catch {
+        // segue tentando
+      }
+    }, 10000);
   }
 
   async criarChamadaGrupo(destinos: { id: number; nome: string }[]): Promise<void> {
@@ -395,7 +425,8 @@ export class CallService {
 
   private async conectarComParticipante(roomId: string, userId: number): Promise<void> {
     await this.criarPeerConnection(userId);
-    const pc = this.peerConnections.get(userId)!;
+    const pc = this.peerConnections.get(userId);
+    if (!pc) return;
     const offer = await pc.createOffer();
     await pc.setLocalDescription(offer);
     this.hubConnection?.invoke('EnviarOfertaGrupo', roomId, userId, JSON.stringify(offer));
@@ -475,6 +506,7 @@ export class CallService {
   }
 
   private iniciarTimer(): void {
+    clearInterval(this.timerInterval);
     let segundos = 0;
     this.timerInterval = setInterval(() => {
       segundos++;

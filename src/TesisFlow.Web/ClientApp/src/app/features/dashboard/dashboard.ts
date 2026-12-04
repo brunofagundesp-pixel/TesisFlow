@@ -1,4 +1,4 @@
-import { Component, OnInit, ChangeDetectorRef, HostListener, ElementRef, ViewChild } from '@angular/core';
+import { Component, OnInit, OnDestroy, ChangeDetectorRef, HostListener, ElementRef, ViewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
@@ -8,7 +8,7 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { DatePipe } from '@angular/common';
-import { forkJoin } from 'rxjs';
+import { forkJoin, Subscription } from 'rxjs';
 import { comToken, tokenizarHtml } from '../../core/auth-url';
 import { ChatLightboxDialogComponent } from '../../shared/chat-lightbox-dialog';
 import { TarefaService } from '../tarefas/tarefa.service';
@@ -16,6 +16,7 @@ import { AuthService } from '../../core/services/auth.service';
 import { AuthUrlPipe } from '../../core/auth-url';
 import { UsuarioService } from '../../core/services/usuario.service';
 import { MeuDiaService } from '../../core/services/meu-dia.service';
+import { ParaVoceComentariosService } from '../../core/services/para-voce-comentarios.service';
 import { MencaoService } from '../../core/services/mencao.service';
 import { MencaoDropdownComponent, MembroMencao } from '../../shared/mencao-dropdown';
 import { TarefaDetalheModalComponent } from '../projetos/tarefa-detalhe-modal';
@@ -47,19 +48,21 @@ const STATUS_LABEL: Record<number, string> = {
   templateUrl: './dashboard.html',
   styleUrl: './dashboard.scss',
 })
-export class DashboardComponent implements OnInit {
+export class DashboardComponent implements OnInit, OnDestroy {
   tarefasAgrupadas: GrupoProjeto[] = [];
   aba: 'tarefas' | 'comentarios' = 'tarefas';
   carregando = true;
   comentariosRecentes: ComentarioCaixa[] = [];
   filtroInteracao: FiltroInteracao | null = null;
   filtroTarefa: FiltroTarefa | null = null;
-  contagens: CaixaEntradaContagens = { mencoes: 0, respostas: 0, aguardando: 0, recentes: 0, comAnexos: 0, total: 0 };
+  contagens: CaixaEntradaContagens = { mencoes: 0, respostas: 0, aguardando: 0, respondidos: 0, naoVisualizados: 0, recentes: 0, comAnexos: 0, total: 0 };
+  private comentariosMarcadosComoVistos = false;
   temMaisComentarios = false;
   carregandoComentarios = false;
   carregandoMaisComentarios = false;
   respondendoComentarioId: number | null = null;
   respostaTexto = '';
+  respostaHtml = '';
   mencaoTermoResposta = '';
   mostrarMencoesResposta = false;
   mencaoStartResposta = -1;
@@ -91,6 +94,7 @@ export class DashboardComponent implements OnInit {
     private auth: AuthService,
     private usuarioService: UsuarioService,
     public meuDiaService: MeuDiaService,
+    private paraVoceComentarios: ParaVoceComentariosService,
     private cdr: ChangeDetectorRef,
     private dialog: MatDialog,
     private snackbar: MatSnackBar,
@@ -120,10 +124,41 @@ export class DashboardComponent implements OnInit {
   ngOnInit() {
     this.meuDiaService.inicializar();
     this.carregar();
+
+    // tarefa criada em qualquer tela (botao "+ Criar") tambem entra no dashboard sem recarregar a pagina
+    this.tarefaCriadaSub = this.tarefaService.tarefaCriada$.subscribe(tarefa => {
+      if (this.souResponsavel(tarefa)) this.recarregar();
+    });
   }
+
+  ngOnDestroy() {
+    this.tarefaCriadaSub?.unsubscribe();
+  }
+
+  private tarefaCriadaSub?: Subscription;
 
   mudarAba(aba: 'tarefas' | 'comentarios'): void {
     this.aba = aba;
+    if (aba === 'comentarios') this.marcarComentariosVistos();
+  }
+
+  // Ao abrir a aba, os comentarios exibidos passam a contar como vistos (o sininho
+  // continua aparecendo nesta visualizacao; na proxima carga eles ja vem lidos).
+  private marcarComentariosVistos(): void {
+    if (this.comentariosMarcadosComoVistos) return;
+    this.comentariosMarcadosComoVistos = true;
+
+    const ids = this.comentariosRecentes.filter(c => !c.visualizado).map(c => c.id);
+    if (ids.length === 0) return;
+
+    this.comentarioService.marcarVisualizados(ids).subscribe({
+      next: () => {
+        this.contagens = { ...this.contagens, naoVisualizados: 0 };
+        this.paraVoceComentarios.atualizar(0);
+        this.cdr.markForCheck();
+      },
+      error: () => { this.comentariosMarcadosComoVistos = false; },
+    });
   }
 
   temFiltroAtivo(): boolean {
@@ -135,6 +170,7 @@ export class DashboardComponent implements OnInit {
     if (this.filtroInteracao === 'mencoes') rotulos.push('Mencoes a voce');
     if (this.filtroInteracao === 'respostas') rotulos.push('Respostas aos seus comentarios');
     if (this.filtroInteracao === 'aguardando') rotulos.push('Aguardando sua atencao');
+    if (this.filtroInteracao === 'respondidos') rotulos.push('Ja respondi');
     if (this.filtroTarefa === 'recentes') rotulos.push('Ultimas 24 horas');
     if (this.filtroTarefa === 'anexos') rotulos.push('Com anexos');
     return rotulos.join(' + ');
@@ -381,37 +417,69 @@ export class DashboardComponent implements OnInit {
     event.stopPropagation();
     this.respondendoComentarioId = this.respondendoComentarioId === comentario.id ? null : comentario.id;
     this.respostaTexto = '';
+    this.respostaHtml = '';
     this.mostrarMencoesResposta = false;
   }
 
   onRespostaInput(event: Event): void {
-    const input = event.target as HTMLTextAreaElement;
-    const antesDoCursor = input.value.slice(0, input.selectionStart ?? input.value.length);
-    const at = antesDoCursor.lastIndexOf('@');
-    if (at < 0 || /\s/.test(antesDoCursor.slice(at + 1))) {
-      this.mostrarMencoesResposta = false;
-      return;
-    }
+    const el = event.target as HTMLElement;
+    const text = el.textContent || '';
+    const selection = window.getSelection();
+    if (!selection || !selection.rangeCount) { this.mostrarMencoesResposta = false; return; }
+    const range = selection.getRangeAt(0);
+    const textBeforeCursor = text.substring(0, range.startOffset);
+    const at = textBeforeCursor.lastIndexOf('@');
+    if (at < 0) { this.mostrarMencoesResposta = false; return; }
+    const termo = textBeforeCursor.substring(at + 1);
+    if (termo.includes(' ')) { this.mostrarMencoesResposta = false; return; }
     this.mencaoStartResposta = at;
-    this.mencaoTermoResposta = antesDoCursor.slice(at + 1);
+    this.mencaoTermoResposta = termo;
     this.mostrarMencoesResposta = true;
+    this.respostaTexto = text;
   }
 
   selecionarMencaoResposta(membro: MembroMencao): void {
-    const input = document.querySelector('.comentario-resposta-rapida textarea') as HTMLTextAreaElement | null;
-    if (!input) return;
-    const cursor = input.selectionStart ?? this.respostaTexto.length;
-    this.respostaTexto = `${this.respostaTexto.slice(0, this.mencaoStartResposta)}@${membro.usuarioNome} ${this.respostaTexto.slice(cursor)}`;
     this.mostrarMencoesResposta = false;
-    setTimeout(() => input.focus());
+    const editor = document.querySelector('.comentario-resposta-rapida .editor-content') as HTMLElement | null;
+    if (!editor) return;
+    const termo = this.escapeRegexMencao(this.mencaoTermoResposta);
+    const mencaoHtml = `<span data-mention="${membro.usuarioId}" class="mencao-tag">@${membro.usuarioNome}</span>&nbsp;`;
+    const html = editor.innerHTML;
+    const trailingMatch = html.match(/(<br\s*\/?>|\s)+$/i);
+    const trailing = trailingMatch ? trailingMatch[0] : '';
+    const core = trailing ? html.slice(0, html.length - trailing.length) : html;
+    const novoCore = core.replace(new RegExp(`@${termo}$`), mencaoHtml);
+    const novoHtml = novoCore + trailing;
+    editor.innerHTML = novoHtml;
+    this.respostaHtml = novoHtml;
+    this.respostaTexto = (editor.textContent || '').trim();
+    setTimeout(() => {
+      editor.innerHTML = novoHtml;
+      this.respostaHtml = novoHtml;
+      editor.focus();
+      const range = document.createRange();
+      range.selectNodeContents(editor);
+      range.collapse(false);
+      const sel = window.getSelection();
+      sel?.removeAllRanges();
+      sel?.addRange(range);
+    });
+  }
+
+  private escapeRegexMencao(s: string): string {
+    return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  }
+
+  format(cmd: string, value?: string): void {
+    document.execCommand(cmd, false, value);
   }
 
   enviarRespostaRapida(comentario: ComentarioCaixa, event: Event): void {
     event.stopPropagation();
-    const texto = this.respostaTexto.trim();
-    const usuarioId = this.auth.usuario()?.id;
-    if (!texto || !usuarioId || this.enviandoResposta) return;
-    const html = texto.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br>');
+    const editor = document.querySelector('.comentario-resposta-rapida .editor-content') as HTMLElement | null;
+    const html = (editor?.innerHTML || this.respostaTexto).trim();
+    if (!html || html === '<br>' || !this.auth.usuario()?.id || this.enviandoResposta) return;
+    const usuarioId = this.auth.usuario()!.id;
     this.enviandoResposta = true;
     this.comentarioService.criar({ texto: html, tarefaId: comentario.tarefaId, usuarioId, comentarioPaiId: comentario.id }).subscribe({
       next: () => {
@@ -419,6 +487,7 @@ export class DashboardComponent implements OnInit {
         this.enviandoResposta = false;
         this.respondendoComentarioId = null;
         this.respostaTexto = '';
+        this.respostaHtml = '';
         this.recarregarCaixa();
       },
       error: () => {
@@ -440,7 +509,9 @@ export class DashboardComponent implements OnInit {
         this.comentariosRecentes = r.itens;
         this.temMaisComentarios = r.temMais;
         this.contagens = r.contagens;
+        this.paraVoceComentarios.atualizar(r.contagens?.naoVisualizados ?? 0);
         this.carregandoComentarios = false;
+        if (this.aba === 'comentarios') this.marcarComentariosVistos();
         this.cdr.markForCheck();
       },
       error: () => {
@@ -468,8 +539,10 @@ export class DashboardComponent implements OnInit {
         this.comentariosRecentes = caixa.itens;
         this.temMaisComentarios = caixa.temMais;
         this.contagens = caixa.contagens;
+        this.paraVoceComentarios.atualizar(caixa.contagens?.naoVisualizados ?? 0);
         this.agrupar();
         this.carregando = false;
+        if (this.aba === 'comentarios') this.marcarComentariosVistos();
         this.cdr.markForCheck();
       },
       error: (err) => {

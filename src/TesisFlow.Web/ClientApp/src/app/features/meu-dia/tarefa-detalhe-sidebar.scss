@@ -725,3 +725,23 @@
   0% { background-position: 200% 0; }
   100% { background-position: -200% 0; }
 }
+
+.coluna-direita {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  width: 100%;
+  align-items: stretch;
+  margin-top: 2rem;
+
+  .subtarefas-metade {
+    width: 100%;
+    flex: none;
+  }
+}
+
+.subtarefas-metade {
+  flex: 1;
+  min-width: 0;
+  max-width: 100%;
+}

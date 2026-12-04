@@ -31,7 +31,7 @@
     <div class="page-header">
       <div>
         <h1>Para voce</h1>
-        <span>{{ aba === 'tarefas' ? 'Tarefas atribuidas a voce em todos os projetos' : 'Mencoes, respostas e comentarios nas suas tarefas dos ultimos 7 dias' }}</span>
+        <span>{{ aba === 'tarefas' ? 'Tarefas atribuidas a voce em todos os projetos' : 'Comentarios novos que voce ainda nao respondeu' }}</span>
       </div>
     </div>
 
@@ -43,6 +43,12 @@
       <button type="button" role="tab" class="dashboard-tab" [class.dashboard-tab--ativo]="aba === 'comentarios'" [attr.aria-selected]="aba === 'comentarios'" (click)="mudarAba('comentarios')">
         <mat-icon>forum</mat-icon>
         <span>Comentarios</span>
+        @if (contagens.naoVisualizados) {
+          <span class="dashboard-tab-novos" matTooltip="Comentarios novos desde a sua ultima visita">
+            <mat-icon>notifications_active</mat-icon>
+            {{ contagens.naoVisualizados }}
+          </span>
+        }
         @if (contagens.total) {
           <span class="dashboard-tab-count">{{ contagens.total }}</span>
         }
@@ -194,14 +200,14 @@
                   Limpar filtros
                 </button>
               } @else {
-                <h3>Nenhum comentario para voce</h3>
-                <p>Ninguem mencionou voce nem comentou nas suas tarefas nos ultimos 7 dias.</p>
+                <h3>Nenhum comentario novo</h3>
+                <p>Voce ja respondeu todos os comentarios das suas tarefas nos ultimos 7 dias. Os ja respondidos ficam no filtro "Ja respondidos".</p>
               }
             </div>
           } @else {
             <div class="comentarios-lista">
               @for (c of comentariosRecentes; track c.id) {
-                <article class="comentario-card">
+                <article class="comentario-card" [class.comentario-card--respondido]="c.respondi">
                   <div class="comentario-card-topo">
                     <span class="comentario-avatar">
                       @if (c.usuarioFoto) {
@@ -211,7 +217,21 @@
                       }
                     </span>
                     <div class="comentario-meta">
-                      <span class="comentario-autor">{{ c.usuarioNome }}</span>
+                      <div class="comentario-autor-linha">
+                        <span class="comentario-autor">{{ c.usuarioNome }}</span>
+                        @if (!c.visualizado) {
+                          <span class="comentario-novo" matTooltip="Comentario novo desde a sua ultima visita" matTooltipPosition="above">
+                            <mat-icon>notifications_active</mat-icon>
+                            Novo
+                          </span>
+                        }
+                        @if (c.respondi) {
+                          <span class="comentario-respondido" [matTooltip]="c.minhaRespostaData ? ('Voce respondeu em ' + (c.minhaRespostaData | date:'dd/MM HH:mm')) : 'Voce ja respondeu'" matTooltipPosition="above">
+                            <mat-icon>check_circle</mat-icon>
+                            Voce respondeu
+                          </span>
+                        }
+                      </div>
                       <span class="comentario-contexto">
                         <span class="comentario-projeto">
                           @if (c.projetoIcone) {
@@ -244,13 +264,20 @@
                       <strong>{{ c.tarefaChave || ('#' + c.tarefaId) }}</strong>
                       <span class="comentario-tarefa-titulo">{{ c.tarefaTitulo }}</span>
                     </button>
-                    <button class="comentario-responder-btn" type="button" (click)="iniciarResposta(c, $event)"><mat-icon>reply</mat-icon> Responder</button>
+                    <button class="comentario-responder-btn" type="button" (click)="iniciarResposta(c, $event)"><mat-icon>reply</mat-icon> {{ c.respondi ? 'Responder de novo' : 'Responder' }}</button>
                   </div>
 
                   @if (respondendoComentarioId === c.id) {
-                    <div class="comentario-resposta-rapida" (click)="$event.stopPropagation()">
-                      <textarea [(ngModel)]="respostaTexto" (input)="onRespostaInput($event)" placeholder="Escreva uma resposta... Use @ para mencionar"></textarea>
-                      <app-mencao-dropdown [membros]="c.membros" [termo]="mencaoTermoResposta" [visivel]="mostrarMencoesResposta" (selecionado)="selecionarMencaoResposta($event)"></app-mencao-dropdown>
+                    <div class="comentario-resposta-rapida" (click)="$event.stopPropagation()" style="position: relative;">
+                      <div class="editor-container comentario-resposta-editor" [class.mencionando]="mostrarMencoesResposta">
+                        <div class="editor-toolbar">
+                          <button type="button" class="toolbar-btn" (mousedown)="$event.preventDefault(); format('bold')"><b>B</b></button>
+                          <button type="button" class="toolbar-btn" (mousedown)="$event.preventDefault(); format('italic')"><i>I</i></button>
+                          <button type="button" class="toolbar-btn" (mousedown)="$event.preventDefault(); format('underline')"><u>U</u></button>
+                        </div>
+                        <div class="editor-content" contenteditable="true" [innerHTML]="respostaHtml" placeholder="Escreva uma resposta... Use @ para mencionar" (input)="onRespostaInput($event)" (paste)="$event"></div>
+                      </div>
+                      <app-mencao-dropdown [membros]="c.membros" [termo]="mencaoTermoResposta" [visivel]="mostrarMencoesResposta" (selecionado)="selecionarMencaoResposta($event)" (fechar)="mostrarMencoesResposta = false"></app-mencao-dropdown>
                       <div class="comentario-resposta-acoes">
                         <span>A resposta ficara na conversa da tarefa.</span>
                         <button type="button" (click)="enviarRespostaRapida(c, $event)" [disabled]="enviandoResposta || !respostaTexto.trim()">{{ enviandoResposta ? 'Enviando...' : 'Enviar' }}</button>
@@ -293,6 +320,12 @@
               <mat-icon>hourglass_empty</mat-icon>
               <span class="filtro-rotulo">Aguardando sua atencao</span>
               <span class="filtro-contagem">{{ contagens.aguardando }}</span>
+            </button>
+
+            <button type="button" class="filtro-opcao" [class.filtro-opcao--ativo]="filtroInteracao === 'respondidos'" [attr.aria-pressed]="filtroInteracao === 'respondidos'" (click)="selecionarInteracao('respondidos')">
+              <mat-icon>check_circle</mat-icon>
+              <span class="filtro-rotulo">Ja respondidos</span>
+              <span class="filtro-contagem">{{ contagens.respondidos }}</span>
             </button>
           </section>
 

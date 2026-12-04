@@ -18,6 +18,9 @@ namespace TesisFlow.Core.Servicos.Notificacoes
         {
             return await _context.Notificacoes
                 .AsNoTracking()
+                .Include(n => n.Tarefa)
+                    .ThenInclude(t => t!.Projeto)
+                .Include(n => n.Projeto)
                 .Where(n => n.Ativo && (n.TargetUserId == null || n.TargetUserId == usuarioId))
                 .OrderByDescending(n => n.DataCriacao)
                 .Take(100)
@@ -37,6 +40,16 @@ namespace TesisFlow.Core.Servicos.Notificacoes
             if (notificacao != null)
             {
                 notificacao.Lida = true;
+                await _context.SaveChangesAsync();
+            }
+        }
+
+        public async Task MarcarComoNaoLidaAsync(int id)
+        {
+            var notificacao = await _context.Notificacoes.FindAsync(id);
+            if (notificacao != null)
+            {
+                notificacao.Lida = false;
                 await _context.SaveChangesAsync();
             }
         }

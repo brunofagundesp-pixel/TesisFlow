@@ -190,7 +190,7 @@ namespace TesisFlow.Core.Servicos.Tarefas
                 .Where(t => t.Ativo && (
                     _context.TarefasMeuDia.Any(td => td.TarefaId == t.Id && td.UsuarioId == usuarioId && td.Ativo && td.Data == hoje)
                     || (t.DataEntrega != null && t.DataEntrega >= MeuDiaPeriodo.InicioHojeUtc && t.DataEntrega < MeuDiaPeriodo.FimHojeUtc
-                        && (t.Projeto.LiderId == usuarioId || t.Projeto.Membros.Any(pm => pm.UsuarioId == usuarioId && pm.Ativo && pm.Status == Modelo.Enums.StatusConvite.Aceito))
+                        && t.TarefaResponsaveis.Any(tr => tr.UsuarioId == usuarioId)
                         && !_context.TarefasMeuDia.Any(td => td.TarefaId == t.Id && td.UsuarioId == usuarioId && td.Data == hoje && !td.Ativo))))
                 .OrderBy(t => t.Ordem)
                 .ToListAsync();

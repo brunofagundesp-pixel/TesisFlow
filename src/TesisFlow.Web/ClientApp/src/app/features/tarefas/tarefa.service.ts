@@ -1,11 +1,32 @@
 import { Injectable } from '@angular/core';
-import { Observable } from 'rxjs';
+import { Observable, Subject } from 'rxjs';
+import { tap } from 'rxjs/operators';
 import { ApiService } from '../../core/services/api.service';
-import { Tarefa, TarefaSave, TarefaMove, StatusTarefa, PrioridadeTarefa } from '../../core/models';
+import { Tarefa, TarefaSave, TarefaMove, StatusTarefa, PrioridadeTarefa, ChecklistItem } from '../../core/models';
 
 @Injectable({ providedIn: 'root' })
 export class TarefaService {
+  private readonly _tarefaCriada = new Subject<Tarefa>();
+  /** Emite toda tarefa criada (de qualquer tela) para o kanban/dashboard atualizarem sem reload. */
+  readonly tarefaCriada$ = this._tarefaCriada.asObservable();
+
   constructor(private api: ApiService) {}
+
+  listarChecklist(tarefaId: number): Observable<ChecklistItem[]> {
+    return this.api.get<ChecklistItem[]>(`checklist/tarefa/${tarefaId}`);
+  }
+
+  criarChecklistItem(tarefaId: number, texto: string): Observable<ChecklistItem> {
+    return this.api.post<ChecklistItem>(`checklist/tarefa/${tarefaId}`, { texto });
+  }
+
+  atualizarChecklistItem(id: number, dto: { texto?: string; concluido?: boolean; ordem?: number }): Observable<void> {
+    return this.api.put<void>(`checklist/${id}`, dto);
+  }
+
+  excluirChecklistItem(id: number): Observable<void> {
+    return this.api.delete<void>(`checklist/${id}`);
+  }
 
   listarPorProjeto(projetoId: number): Observable<Tarefa[]> {
     return this.api.get<Tarefa[]>(`Tarefas/projeto/${projetoId}`);
@@ -56,7 +77,7 @@ export class TarefaService {
   }
 
   criar(dto: TarefaSave): Observable<Tarefa> {
-    return this.api.post<Tarefa>('Tarefas', dto);
+    return this.api.post<Tarefa>('Tarefas', dto).pipe(tap(tarefa => this._tarefaCriada.next(tarefa)));
   }
 
   atualizar(id: number, dto: TarefaSave): Observable<Tarefa> {

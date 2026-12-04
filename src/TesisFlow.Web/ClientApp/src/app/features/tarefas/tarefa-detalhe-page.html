@@ -74,12 +74,16 @@
           <div class="anexo-upload"><input #fileInput type="file" multiple (change)="uploadAnexo($event)" style="display:none"/><button mat-stroked-button (click)="fileInput.click()" [disabled]="enviandoAnexo"><mat-icon>upload</mat-icon>@if(enviandoAnexo){Enviando...}@else{Anexar arquivo(s)}</button></div>
         </mat-expansion-panel>
 
-        <app-subtarefas-tarefa [tarefa]="tarefa" (abrir)="abrirSubtarefa($event)"></app-subtarefas-tarefa>
+        <div class="coluna-direita">
+          <div class="subtarefas-metade"><app-subtarefas-tarefa [tarefa]="tarefa" [somenteLeitura]="!podeEditar()" (abrir)="abrirSubtarefa($event)"></app-subtarefas-tarefa></div>
+          <div class="subtarefas-metade"><app-checklist-tarefa [tarefa]="tarefa" [somenteLeitura]="!podeEditar()"></app-checklist-tarefa></div>
+        </div>
 
         <mat-expansion-panel [expanded]="true" class="atividade-panel" togglePosition="before">
           <mat-expansion-panel-header><mat-panel-title>Atividade</mat-panel-title></mat-expansion-panel-header>
           <div class="atividade-tabs"><button class="tab-btn" [class.tab-btn--active]="atividadeTab==='comentarios'" (click)="atividadeTab='comentarios'">Comentarios</button><button class="tab-btn" [class.tab-btn--active]="atividadeTab==='historico'" (click)="atividadeTab='historico'">Historico</button></div>
           @if(atividadeTab==='comentarios'){
+            <div class="editor-container novo-comentario-editor"><div class="editor-toolbar"><button type="button" class="toolbar-btn" (mousedown)="$event.preventDefault();format('bold')"><b>B</b></button><button type="button" class="toolbar-btn" (mousedown)="$event.preventDefault();format('italic')"><i>I</i></button><button type="button" class="toolbar-btn" (mousedown)="$event.preventDefault();format('underline')"><u>U</u></button><button type="button" class="toolbar-btn toolbar-btn-save" (click)="enviarComentario()" [disabled]="enviandoComentario">Enviar</button></div><div class="editor-content" contenteditable="true" [innerHTML]="novoComentarioHtml" placeholder="Adicionar um comentario..." (paste)="onComentarioPaste($event)"></div></div>
             <div class="comentarios-list">
               @for(c of comentariosPrincipais(); track c.id){
                 <div class="comentario-item"><div class="comentario-avatar">@if(c.usuarioFoto){<img [src]="c.usuarioFoto | authUrl" alt=""/>}@else{ {{c.usuarioNome.charAt(0)}} }</div><div class="comentario-body"><div class="comentario-header"><span class="comentario-autor">{{c.usuarioNome}}</span><span class="comentario-data">{{c.dataCriacao|date:'dd/MM/yyyy HH:mm'}}</span></div>
@@ -94,7 +98,6 @@
                 {{ carregandoMaisComentarios ? 'Carregando...' : 'Ver mais comentários' }}
               </button>
             }
-            <div class="editor-container novo-comentario-editor" style="margin-top:0.75rem"><div class="editor-toolbar"><button type="button" class="toolbar-btn" (mousedown)="$event.preventDefault();format('bold')"><b>B</b></button><button type="button" class="toolbar-btn" (mousedown)="$event.preventDefault();format('italic')"><i>I</i></button><button type="button" class="toolbar-btn" (mousedown)="$event.preventDefault();format('underline')"><u>U</u></button><button type="button" class="toolbar-btn toolbar-btn-save" (click)="enviarComentario()" [disabled]="enviandoComentario">Enviar</button></div><div class="editor-content" contenteditable="true" [innerHTML]="novoComentarioHtml" placeholder="Adicionar um comentario..." (paste)="onComentarioPaste($event)"></div></div>
           }
           @if(atividadeTab==='historico'){<div class="historico-list">@for(ev of timeline; track ev.timestamp){<div class="historico-item"><div class="historico-icon"><mat-icon>{{ev.icon}}</mat-icon></div><div class="historico-body"><p [innerHTML]="ev.mensagem"></p><span class="historico-data">{{ev.data|date:'dd/MM/yyyy HH:mm'}} · {{ev.autor}}</span></div></div>}</div>}
         </mat-expansion-panel>
@@ -105,6 +108,7 @@
           <div class="info-group"><span class="info-label">Status</span><mat-form-field appearance="fill" class="sidebar-field"><mat-select formControlName="status">@for(s of statusOptions; track s.value){<mat-option [value]="s.value">{{s.label}}</mat-option>}</mat-select></mat-form-field></div>
           <div class="info-group"><span class="info-label">Prioridade</span><mat-form-field appearance="fill" class="sidebar-field"><mat-select formControlName="prioridade">@for(p of prioridadeOptions; track p.value){<mat-option [value]="p.value">{{p.label}}</mat-option>}</mat-select></mat-form-field></div>
           <div class="info-group"><span class="info-label">Tipo</span><mat-form-field appearance="fill" class="sidebar-field"><mat-select formControlName="tipo">@for(c of categorias; track c.id){<mat-option [value]="c.id">{{c.nome}}</mat-option>}</mat-select></mat-form-field></div>
+          <div class="info-group"><span class="info-label">Responsaveis</span><mat-form-field appearance="fill" class="sidebar-field"><mat-select formControlName="responsavelIds" multiple>@for(m of membros; track m.usuarioId){<mat-option [value]="m.usuarioId">{{m.usuarioNome}}</mat-option>}</mat-select></mat-form-field></div>
           <div class="info-group"><span class="info-label">Escola</span><div class="sidebar-field"><app-colegio-select formControlName="colegio" appearance="fill" [hideLabel]="true"></app-colegio-select></div></div>
           <div class="info-group"><span class="info-label">Nome do contato</span><mat-form-field appearance="fill" class="sidebar-field"><input matInput formControlName="contatoNome" placeholder="Com quem foi falado"></mat-form-field></div>
           <div class="info-group"><span class="info-label">Data de entrega</span><input class="data-entrega-input" type="datetime-local" formControlName="dataEntrega">@if(tarefa.dataEntrega){<button type="button" class="calendario-btn" (click)="adicionarAoCalendario()" title="Adicionar ao calendário"><mat-icon>event</mat-icon><span>Adicionar ao calendário</span></button>}</div>

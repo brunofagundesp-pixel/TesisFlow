@@ -32,6 +32,7 @@ import { membrosEfetivos } from '../../core/utils/projeto.util';
 import { ReacaoPickerComponent } from '../../shared/reacao-picker';
 import { Router, RouterLink } from '@angular/router';
 import { SubtarefasTarefaComponent } from '../tarefas/subtarefas-tarefa';
+import { ChecklistTarefaComponent } from '../tarefas/checklist-tarefa';
 
 interface EventoHistorico {
   icon: string;
@@ -54,6 +55,7 @@ interface EventoHistorico {
     AuthUrlPipe,
     ReacaoPickerComponent,
     SubtarefasTarefaComponent,
+    ChecklistTarefaComponent,
     RouterLink,
   ],
   templateUrl: './tarefa-detalhe-modal.html',
@@ -152,6 +154,10 @@ export class TarefaDetalheModalComponent {
       contatoNome: [this.tarefa.contatoNome || ''],
       dataEntrega: [toDateTimeLocal(this.tarefa.dataEntrega)],
     });
+
+    if (!this.podeEditar()) {
+      this.form.disable();
+    }
 
     this.comentarioForm = this.fb.group({
       texto: ['', Validators.required],
@@ -261,21 +267,29 @@ export class TarefaDetalheModalComponent {
     const editor = document.querySelector('.novo-comentario-editor .editor-content') as HTMLElement;
     if (!editor) return;
 
-    const html = editor.innerHTML;
     const termo = this.escapeRegex(this.mencaoTermo);
     const mencaoHtml = `<span data-mention="${membro.usuarioId}" class="mencao-tag">@${membro.usuarioNome}</span>&nbsp;`;
-    const novoHtml = html.replace(new RegExp(`@${termo}$`), mencaoHtml);
+    const html = editor.innerHTML;
+    const trailingMatch = html.match(/(<br\s*\/?>|\s)+$/i);
+    const trailing = trailingMatch ? trailingMatch[0] : '';
+    const core = trailing ? html.slice(0, html.length - trailing.length) : html;
+    const novoCore = core.replace(new RegExp(`@${termo}$`), mencaoHtml);
+    const novoHtml = novoCore + trailing;
 
     editor.innerHTML = novoHtml;
     this.novoComentarioHtml = novoHtml;
 
-    editor.focus();
-    const range = document.createRange();
-    range.selectNodeContents(editor);
-    range.collapse(false);
-    const sel = window.getSelection();
-    sel?.removeAllRanges();
-    sel?.addRange(range);
+    setTimeout(() => {
+      editor.innerHTML = novoHtml;
+      this.novoComentarioHtml = novoHtml;
+      editor.focus();
+      const range = document.createRange();
+      range.selectNodeContents(editor);
+      range.collapse(false);
+      const sel = window.getSelection();
+      sel?.removeAllRanges();
+      sel?.addRange(range);
+    });
   }
 
   private escapeRegex(s: string): string {
@@ -320,6 +334,14 @@ export class TarefaDetalheModalComponent {
   souResponsavel(): boolean {
     const uid = this.auth.usuario()?.id;
     return uid != null && this.tarefa.responsaveis.some(r => r.id === uid);
+  }
+
+  podeEditar(): boolean {
+    if (this.auth.isMaster()) return true;
+    const uid = this.auth.usuario()?.id;
+    if (uid == null) return false;
+    if (this.tarefa.criadorId === uid) return true;
+    return this.tarefa.responsaveis.some(r => r.id === uid);
   }
 
   alternarMeuDia(): void {

@@ -497,7 +497,7 @@
               [visivel]="mostrarMencaoChat"
               [top]="-220"
               [left]="4"
-              (selecionado)="selecionarMencaoChat($event)"></app-mencao-dropdown>
+              (selecionado)="selecionarMencaoChat($event)" (fechar)="mostrarMencaoChat = false"></app-mencao-dropdown>
           }
         </div>
         <button class="chat-enviar" (click)="enviar()" [disabled]="!novaMensagem.trim()">

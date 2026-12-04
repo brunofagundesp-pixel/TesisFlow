@@ -100,6 +100,12 @@ function dataDe(msg: any): Date {
   return new Date(msg.dataCriacao || msg.data || Date.now());
 }
 
+// Reconexão infinita com backoff limitado: evita a conexão morrer de vez
+// (e o chat só voltar com F5) depois de uma queda longa da API/rede.
+const politicaReconexao: signalR.IRetryPolicy = {
+  nextRetryDelayInMilliseconds: ctx => Math.min(1000 * Math.pow(1.6, ctx.previousRetryCount), 30000),
+};
+
 @Injectable({ providedIn: 'root' })
 export class ChatService {
   private http = inject(HttpClient);
@@ -130,6 +136,8 @@ export class ChatService {
   readonly naoLidasAoAbrirDireta = signal<Record<number, number>>({});
 
   private typingTimers = new Map<number, ReturnType<typeof setTimeout>>();
+  private sincronizacaoTimer: ReturnType<typeof setInterval> | null = null;
+  private reconexaoTimer: ReturnType<typeof setInterval> | null = null;
   private digitandoAtual = new Set<number>();
   private cacheUsuarios: { id: number; nome: string; foto?: string }[] | null = null;
 
@@ -174,7 +182,19 @@ export class ChatService {
   private substituirMensagemTemp(usuarioId: number, msg: MensagemChat): void {
     this._mensagensMap.update(map => {
       const msgs = (map[usuarioId] || []).filter(m => m.id > 0);
-      if (!msgs.some(m => m.id === msg.id)) msgs.push(msg);
+      const existente = msgs.find(m => m.id === msg.id);
+      if (!existente) {
+        msgs.push(msg);
+      } else {
+        // A resposta HTTP chega depois dos eventos do hub; não pode apagar
+        // entregue/lida que o destinatário já confirmou (senão o duplo check some).
+        Object.assign(existente, {
+          ...msg,
+          entregue: existente.entregue || msg.entregue,
+          lida: existente.lida || msg.lida,
+          lidaPor: Math.max(existente.lidaPor ?? 0, msg.lidaPor ?? 0),
+        });
+      }
       return { ...map, [usuarioId]: msgs };
     });
   }
@@ -197,7 +217,17 @@ export class ChatService {
   private substituirMensagemGrupoTemp(grupoId: number, msg: MensagemChat): void {
     this._mensagensGrupoMap.update(map => {
       const msgs = (map[grupoId] || []).filter(m => m.id > 0);
-      if (!msgs.some(m => m.id === msg.id)) msgs.push(msg);
+      const existente = msgs.find(m => m.id === msg.id);
+      if (!existente) {
+        msgs.push(msg);
+      } else {
+        Object.assign(existente, {
+          ...msg,
+          entregue: existente.entregue || msg.entregue,
+          lida: existente.lida || msg.lida,
+          lidaPor: Math.max(existente.lidaPor ?? 0, msg.lidaPor ?? 0),
+        });
+      }
       return { ...map, [grupoId]: msgs };
     });
   }
@@ -237,6 +267,30 @@ export class ChatService {
 
     this.carregarContatosEGrupos(userId);
     this.conectarSignalR(userId);
+    this.iniciarSincronizacaoPeriodica(userId);
+  }
+
+  /**
+   * Rede de segurança: se o hub estiver desconectado, ressincroniza a conversa
+   * aberta e a lista de contatos/grupos para nenhuma mensagem depender de F5.
+   */
+  private iniciarSincronizacaoPeriodica(userId: number): void {
+    if (this.sincronizacaoTimer) return;
+
+    this.sincronizacaoTimer = setInterval(() => {
+      if (this.hubConnection?.state === signalR.HubConnectionState.Connected) return;
+      this.ressincronizar(userId);
+    }, 15000);
+  }
+
+  private ressincronizar(userId: number): void {
+    this.carregarContatosEGrupos(userId);
+
+    const ativa = this.conversaAtiva();
+    if (!ativa) return;
+
+    if (ativa.tipo === 'grupo') this.carregarMensagensGrupo(ativa.id);
+    else this.carregarMensagens(ativa.id);
   }
 
   private carregarContatosEGrupos(userId: number): void {
@@ -278,20 +332,13 @@ export class ChatService {
       .withUrl(`/hubs/chat?userId=${userId}`, {
         accessTokenFactory: () => obterToken() ?? '',
       })
-      .withAutomaticReconnect([0, 1000, 2000, 5000, 10000])
+      .withAutomaticReconnect(politicaReconexao)
       .build();
 
-    // Garante reconexão mesmo após queda permanente
-    this.hubConnection.onclose(async () => {
-      for (let i = 0; i < 5; i++) {
-        try {
-          await new Promise(r => setTimeout(r, 3000));
-          await this.hubConnection?.start();
-          break;
-        } catch {
-          // tenta novamente
-        }
-      }
+    // Rede de segurança: se a reconexão automática desistir, tenta de novo
+    // indefinidamente (a cada 10s) enquanto o app estiver aberto.
+    this.hubConnection.onclose(() => {
+      this.manterReconexao(userId);
     });
 
     this.hubConnection.on('ReceberMensagem', (msg: any) => {
@@ -470,6 +517,21 @@ export class ChatService {
     this.hubConnection.start().catch(err => console.warn('Chat SignalR erro:', err));
   }
 
+  private manterReconexao(userId: number): void {
+    if (this.reconexaoTimer) return;
+
+    this.reconexaoTimer = setInterval(async () => {
+      const conn = this.hubConnection;
+      if (!conn || conn.state !== signalR.HubConnectionState.Disconnected) return;
+      try {
+        await conn.start();
+        this.ressincronizar(userId);
+      } catch {
+        // segue tentando
+      }
+    }, 10000);
+  }
+
   private onMensagemGrupoRecebida(msg: any, userId: number): void {
     const grupoId = msg.grupoId as number;
     const resumo = msg.audio ? '[Áudio]' : msg.imagem ? '[Imagem]' : msg.vinculo ? `[${msg.vinculo.tipo === 'colegio' ? 'Escola' : 'Tarefa'}]` : msg.texto;
@@ -533,8 +595,22 @@ export class ChatService {
     this.http.get<any[]>(`/api/Chat/conversas/${meuId}/${usuarioId}?limite=50`).subscribe(msgs => {
       const normalizadas: MensagemChat[] = msgs.map(m => ({ ...m, data: dataDe(m) }));
       this._mensagensMap.update(map => ({ ...map, [usuarioId]: normalizadas }));
+      this.confirmarEntregasPendentes(normalizadas, meuId);
     });
     this.carregarReacoesConversa(usuarioId);
+  }
+
+  /**
+   * Confirma a entrega de mensagens recebidas carregadas por HTTP (histórico ou
+   * ressincronização). Garante o duplo check no remetente mesmo quando o push
+   * em tempo real foi perdido.
+   */
+  private confirmarEntregasPendentes(mensagens: MensagemChat[], meuId: number): void {
+    for (const m of mensagens) {
+      if (m.id > 0 && m.remetenteId !== meuId && !m.grupoId && !m.entregue) {
+        this.hubConnection?.invoke('ConfirmarEntrega', m.id).catch(() => {});
+      }
+    }
   }
 
   carregarMensagensGrupo(grupoId: number): void {

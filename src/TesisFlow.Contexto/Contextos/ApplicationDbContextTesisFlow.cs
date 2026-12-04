@@ -19,10 +19,13 @@ namespace TesisFlow.Contexto.Contextos
         public DbSet<Categoria> Categorias { get; set; } = null!;
         public DbSet<TarefaResponsavel> TarefaResponsaveis { get; set; } = null!;
         public DbSet<TarefaMeuDia> TarefasMeuDia { get; set; } = null!;
+        public DbSet<ChecklistItem> ChecklistItens { get; set; } = null!;
         public DbSet<Anexo> Anexos { get; set; } = null!;
         public DbSet<HistoricoTarefa> HistoricoTarefas { get; set; } = null!;
+        public DbSet<HistoricoAtendimento> HistoricoAtendimentos { get; set; } = null!;
         public DbSet<ComentarioReacao> ComentarioReacoes { get; set; } = null!;
         public DbSet<Comentario> Comentarios { get; set; } = null!;
+        public DbSet<ComentarioVisualizacao> ComentarioVisualizacoes { get; set; } = null!;
         public DbSet<QuadroConfiguracao> QuadroConfiguracoes { get; set; } = null!;
         public DbSet<Notificacao> Notificacoes { get; set; } = null!;
         public DbSet<Mensagem> Mensagens { get; set; } = null!;
@@ -47,8 +50,10 @@ namespace TesisFlow.Contexto.Contextos
             modelBuilder.ApplyConfiguration(new TarefaEntityConfiguracao());
             modelBuilder.ApplyConfiguration(new CategoriaEntityConfiguracao());
             modelBuilder.ApplyConfiguration(new ComentarioEntityConfiguracao());
+            modelBuilder.ApplyConfiguration(new ComentarioVisualizacaoEntityConfiguracao());
             modelBuilder.ApplyConfiguration(new TarefaResponsavelEntityConfiguracao());
             modelBuilder.ApplyConfiguration(new TarefaMeuDiaEntityConfiguracao());
+            modelBuilder.ApplyConfiguration(new ChecklistItemEntityConfiguracao());
             modelBuilder.ApplyConfiguration(new AnexoEntityConfiguracao());
             modelBuilder.ApplyConfiguration(new ComentarioReacaoEntityConfiguracao());
             modelBuilder.ApplyConfiguration(new QuadroConfiguracaoEntityConfiguracao());

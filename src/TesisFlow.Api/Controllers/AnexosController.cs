@@ -54,7 +54,7 @@ namespace TesisFlow.Api.Controllers
         [HttpPost("upload/{tarefaId}")]
         public async Task<IActionResult> Upload(int tarefaId, [FromForm] IFormFile arquivo, [FromForm] int usuarioId)
         {
-            if (!User.IsInRole("Admin") && !await _acesso.PodeAcessarTarefaAsync(tarefaId, UsuarioAtual()))
+            if (!User.IsInRole("Admin") && !await _acesso.PodeEditarTarefaAsync(tarefaId, UsuarioAtual()))
                 return Forbid();
 
             if (arquivo == null || arquivo.Length == 0)
@@ -121,7 +121,7 @@ namespace TesisFlow.Api.Controllers
             var anexo = await _context.Anexos.FindAsync(id);
             if (anexo == null) return NotFound();
 
-            if (!User.IsInRole("Admin") && anexo.UsuarioId != UsuarioAtual())
+            if (!User.IsInRole("Admin") && !await _acesso.PodeEditarTarefaAsync(anexo.TarefaId, UsuarioAtual()))
                 return Forbid();
 
             anexo.Ativo = false;

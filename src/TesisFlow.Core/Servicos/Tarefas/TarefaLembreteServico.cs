@@ -69,7 +69,7 @@ namespace TesisFlow.Core.Servicos.Tarefas
         private static int ObterNivel(DateTime dataEntrega, DateTime agora)
         {
             if (dataEntrega <= agora) return 3;
-            if (dataEntrega <= agora.AddHours(1)) return 2;
+            // Aviso de vencimento somente quando falta 1 dia (o aviso de 1 hora foi desativado).
             if (dataEntrega <= agora.AddDays(1)) return 1;
             return 0;
         }
@@ -80,7 +80,6 @@ namespace TesisFlow.Core.Servicos.Tarefas
             return nivel switch
             {
                 3 => $"{referencia} está atrasada",
-                2 => $"{referencia} vence em 1 hora",
                 _ => $"{referencia} vence em 1 dia",
             };
         }

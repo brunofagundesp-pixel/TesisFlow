@@ -186,6 +186,7 @@ static async Task AplicarMigracoesAsync(WebApplication app)
         await GarantirColunaAsync(db, "ColegioNotas", "ParceiroId", "INT NULL");
         await GarantirColunaAsync(db, "ColegioNotas", "DataFixacao", "DATETIME NULL");
         await GarantirIndiceColegioNotasAsync(db);
+        await MigrarAtendimentoAtividadeAsync(db, logger);
     }
     catch (Exception ex)
     {
@@ -300,6 +301,79 @@ static async Task GarantirTamanhoColunaAsync(ApplicationDbContextTesisFlow db, s
     {
         await db.Database.ExecuteSqlRawAsync($"ALTER TABLE `{tabela}` MODIFY COLUMN `{coluna}` {definicao}");
     }
+}
+
+static async Task MigrarAtendimentoAtividadeAsync(ApplicationDbContextTesisFlow db, ILogger logger)
+{
+    try
+    {
+        // comentários podem pertencer a uma tarefa OU a um atendimento do colégio
+        await GarantirColunaAsync(db, "Comentarios", "AtendimentoId", "INT NULL");
+        await GarantirComentarioTarefaNullableAsync(db);
+        await GarantirIndiceAsync(db, "Comentarios", "IX_Comentarios_AtendimentoId", "`AtendimentoId`");
+
+        await db.Database.ExecuteSqlRawAsync(
+            "CREATE TABLE IF NOT EXISTS `ComentarioVisualizacoes` (" +
+            "`Id` INT NOT NULL AUTO_INCREMENT, " +
+            "`ComentarioId` INT NOT NULL, " +
+            "`UsuarioId` INT NOT NULL, " +
+            "`DataCriacao` DATETIME NOT NULL, " +
+            "`DataAtualizacao` DATETIME NULL, " +
+            "`Ativo` TINYINT(1) NOT NULL DEFAULT 1, " +
+            "PRIMARY KEY (`Id`), " +
+            "UNIQUE INDEX `IX_ComentarioVisualizacoes_ComentarioUsuario` (`ComentarioId`, `UsuarioId`)" +
+            ")");
+
+        await db.Database.ExecuteSqlRawAsync(
+            "CREATE TABLE IF NOT EXISTS `HistoricoAtendimentos` (" +
+            "`Id` INT NOT NULL AUTO_INCREMENT, " +
+            "`AtendimentoId` INT NOT NULL, " +
+            "`Campo` VARCHAR(100) NOT NULL, " +
+            "`ValorAntigo` VARCHAR(500) NULL, " +
+            "`ValorNovo` VARCHAR(500) NULL, " +
+            "`UsuarioId` INT NOT NULL, " +
+            "`UsuarioNome` VARCHAR(200) NOT NULL DEFAULT '', " +
+            "`DataCriacao` DATETIME NOT NULL, " +
+            "`DataAtualizacao` DATETIME NULL, " +
+            "`Ativo` TINYINT(1) NOT NULL DEFAULT 1, " +
+            "PRIMARY KEY (`Id`), " +
+            "KEY `IX_HistoricoAtendimentos_AtendimentoId` (`AtendimentoId`)" +
+            ")");
+    }
+    catch (Exception ex)
+    {
+        logger.LogError(ex, "Erro ao aplicar migração de atividade do atendimento");
+    }
+}
+
+static async Task GarantirComentarioTarefaNullableAsync(ApplicationDbContextTesisFlow db)
+{
+    var isNullable = (await ObterEscalarAsync(db,
+        "SELECT IS_NULLABLE FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'Comentarios' AND COLUMN_NAME = 'TarefaId'")) as string;
+
+    if (isNullable == "YES")
+        return;
+
+    var fk = (await ObterEscalarAsync(db,
+        "SELECT CONSTRAINT_NAME FROM information_schema.KEY_COLUMN_USAGE WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'Comentarios' AND COLUMN_NAME = 'TarefaId' AND REFERENCED_TABLE_NAME IS NOT NULL LIMIT 1")) as string;
+
+    if (!string.IsNullOrEmpty(fk))
+        await db.Database.ExecuteSqlRawAsync($"ALTER TABLE `Comentarios` DROP FOREIGN KEY `{fk}`");
+
+    await db.Database.ExecuteSqlRawAsync("ALTER TABLE `Comentarios` MODIFY COLUMN `TarefaId` INT NULL");
+
+    if (!string.IsNullOrEmpty(fk))
+        await db.Database.ExecuteSqlRawAsync($"ALTER TABLE `Comentarios` ADD CONSTRAINT `{fk}` FOREIGN KEY (`TarefaId`) REFERENCES `Tarefas`(`Id`) ON DELETE CASCADE");
+}
+
+static async Task GarantirIndiceAsync(ApplicationDbContextTesisFlow db, string tabela, string indice, string colunas)
+{
+    var existe = Convert.ToInt64(await ObterEscalarAsync(db,
+        "SELECT COUNT(*) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = @tabela AND INDEX_NAME = @indice",
+        ("@tabela", tabela), ("@indice", indice)));
+
+    if (existe == 0)
+        await db.Database.ExecuteSqlRawAsync($"ALTER TABLE `{tabela}` ADD INDEX `{indice}` ({colunas})");
 }
 
 static async Task GarantirDestinatarioNullableAsync(ApplicationDbContextTesisFlow db)

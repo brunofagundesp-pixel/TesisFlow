@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Mvc;
+using TesisFlow.Core.Servicos.Acesso;
 using TesisFlow.Core.Servicos.Tarefas;
 using TesisFlow.Modelo.DTOs;
 
@@ -13,17 +14,20 @@ namespace TesisFlow.Api.Controllers
         private readonly TarefaSalvar _salvar;
         private readonly TarefaExcluir _excluir;
         private readonly TarefaMeuDiaServico _meuDia;
+        private readonly ProjetoAcessoService _acesso;
 
         public TarefasController(
             TarefaConsultar consultar,
             TarefaSalvar salvar,
             TarefaExcluir excluir,
-            TarefaMeuDiaServico meuDia)
+            TarefaMeuDiaServico meuDia,
+            ProjetoAcessoService acesso)
         {
             _consultar = consultar;
             _salvar = salvar;
             _excluir = excluir;
             _meuDia = meuDia;
+            _acesso = acesso;
         }
 
         [HttpGet("buscar")]
@@ -114,7 +118,9 @@ namespace TesisFlow.Api.Controllers
             try
             {
                 var tarefa = await _salvar.CriarAsync(dto);
-                return Ok(new { tarefa.Id, tarefa.Titulo, tarefa.Chave, tarefa.Status });
+                // devolve a tarefa completa (projetoId, responsaveis, ordem...) para o cliente inserir no kanban sem novo GET
+                var criada = await _consultar.ObterPorIdAsync(tarefa.Id, UsuarioAtual());
+                return Ok(criada ?? (object)new { tarefa.Id, tarefa.Titulo, tarefa.Chave, tarefa.Status });
             }
             catch (KeyNotFoundException ex)
             {
@@ -125,6 +131,8 @@ namespace TesisFlow.Api.Controllers
         [HttpPut("{id}")]
         public async Task<IActionResult> Put(int id, [FromBody] TarefaSalvarDTO dto)
         {
+            if (!User.IsInRole("Admin") && !await _acesso.PodeEditarTarefaAsync(id, UsuarioAtual()))
+                return Forbid();
             try
             {
                 var tarefa = await _salvar.AtualizarAsync(id, dto);
@@ -139,6 +147,8 @@ namespace TesisFlow.Api.Controllers
         [HttpPut("mover")]
         public async Task<IActionResult> Mover([FromBody] TarefaMoverDTO dto)
         {
+            if (!User.IsInRole("Admin") && !await _acesso.PodeEditarTarefaAsync(dto.Id, UsuarioAtual()))
+                return Forbid();
             await _salvar.MoverAsync(dto);
             return Ok();
         }
@@ -146,6 +156,14 @@ namespace TesisFlow.Api.Controllers
         [HttpPut("reordenar")]
         public async Task<IActionResult> Reordenar([FromBody] List<TarefaMoverDTO> itens)
         {
+            if (!User.IsInRole("Admin"))
+            {
+                foreach (var i in itens)
+                {
+                    if (!await _acesso.PodeEditarTarefaAsync(i.Id, UsuarioAtual()))
+                        return Forbid();
+                }
+            }
             await _salvar.ReordenarAsync(itens);
             return Ok();
         }
@@ -160,6 +178,8 @@ namespace TesisFlow.Api.Controllers
         [HttpPost("{id}/duplicar")]
         public async Task<IActionResult> Duplicar(int id, [FromBody] TarefaDuplicarDTO dto)
         {
+            if (!User.IsInRole("Admin") && !await _acesso.PodeEditarTarefaAsync(id, UsuarioAtual()))
+                return Forbid();
             if (string.IsNullOrWhiteSpace(dto.Titulo))
                 return BadRequest(new { mensagem = "Informe o título da tarefa." });
 
@@ -177,6 +197,14 @@ namespace TesisFlow.Api.Controllers
         [HttpPut("em-massa/status")]
         public async Task<IActionResult> AlterarStatusEmMassa([FromBody] TarefaEmMassaDTO dto)
         {
+            if (!User.IsInRole("Admin"))
+            {
+                foreach (var id in dto.Ids)
+                {
+                    if (!await _acesso.PodeEditarTarefaAsync(id, UsuarioAtual()))
+                        return Forbid();
+                }
+            }
             await _salvar.AlterarStatusEmMassaAsync(dto.Ids, (Modelo.Enums.StatusTarefa)dto.Valor, dto.UsuarioId ?? 0);
             return Ok();
         }
@@ -184,6 +212,14 @@ namespace TesisFlow.Api.Controllers
         [HttpPut("em-massa/data-entrega")]
         public async Task<IActionResult> AlterarDataEntregaEmMassa([FromBody] TarefaEmMassaDataEntregaDTO dto)
         {
+            if (!User.IsInRole("Admin"))
+            {
+                foreach (var id in dto.Ids)
+                {
+                    if (!await _acesso.PodeEditarTarefaAsync(id, UsuarioAtual()))
+                        return Forbid();
+                }
+            }
             await _salvar.AlterarDataEntregaEmMassaAsync(dto.Ids, dto.DataEntrega, dto.UsuarioId ?? UsuarioAtual());
             return Ok();
         }
@@ -191,6 +227,14 @@ namespace TesisFlow.Api.Controllers
         [HttpPut("em-massa/prioridade")]
         public async Task<IActionResult> AlterarPrioridadeEmMassa([FromBody] TarefaEmMassaDTO dto)
         {
+            if (!User.IsInRole("Admin"))
+            {
+                foreach (var id in dto.Ids)
+                {
+                    if (!await _acesso.PodeEditarTarefaAsync(id, UsuarioAtual()))
+                        return Forbid();
+                }
+            }
             await _salvar.AlterarPrioridadeEmMassaAsync(dto.Ids, (Modelo.Enums.PrioridadeTarefa)dto.Valor, dto.UsuarioId ?? 0);
             return Ok();
         }
@@ -198,6 +242,14 @@ namespace TesisFlow.Api.Controllers
         [HttpPost("em-massa/excluir")]
         public async Task<IActionResult> ExcluirEmMassa([FromBody] TarefaExcluirEmMassaDTO dto)
         {
+            if (!User.IsInRole("Admin"))
+            {
+                foreach (var id in dto.Ids)
+                {
+                    if (!await _acesso.PodeEditarTarefaAsync(id, UsuarioAtual()))
+                        return Forbid();
+                }
+            }
             await _excluir.ExcluirEmMassaAsync(dto.Ids);
             return Ok();
         }
@@ -205,6 +257,8 @@ namespace TesisFlow.Api.Controllers
         [HttpDelete("{id}")]
         public async Task<IActionResult> Delete(int id)
         {
+            if (!User.IsInRole("Admin") && !await _acesso.PodeEditarTarefaAsync(id, UsuarioAtual()))
+                return Forbid();
             try
             {
                 await _excluir.ExcluirAsync(id);
@@ -219,6 +273,8 @@ namespace TesisFlow.Api.Controllers
         [HttpPost("{id}/restaurar")]
         public async Task<IActionResult> Restaurar(int id)
         {
+            if (!User.IsInRole("Admin") && !await _acesso.PodeEditarTarefaAsync(id, UsuarioAtual()))
+                return Forbid();
             try
             {
                 var tarefa = await _salvar.RestaurarAsync(id);
@@ -233,6 +289,8 @@ namespace TesisFlow.Api.Controllers
         [HttpDelete("{id}/definitivo")]
         public async Task<IActionResult> ExcluirDefinitivo(int id)
         {
+            if (!User.IsInRole("Admin") && !await _acesso.PodeEditarTarefaAsync(id, UsuarioAtual()))
+                return Forbid();
             try
             {
                 await _excluir.ExcluirDefinitivamenteAsync(id);

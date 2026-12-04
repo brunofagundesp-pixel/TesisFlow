@@ -16,6 +16,7 @@ namespace TesisFlow.Contexto.ModeloConfiguracao
             builder.HasOne(c => c.Tarefa)
                 .WithMany(t => t.Comentarios)
                 .HasForeignKey(c => c.TarefaId)
+                .IsRequired(false)
                 .OnDelete(DeleteBehavior.Cascade);
 
             builder.HasOne(c => c.Usuario)
@@ -24,6 +25,7 @@ namespace TesisFlow.Contexto.ModeloConfiguracao
                 .OnDelete(DeleteBehavior.Restrict);
 
             builder.HasIndex(c => c.TarefaId);
+            builder.HasIndex(c => c.AtendimentoId);
         }
     }
 }

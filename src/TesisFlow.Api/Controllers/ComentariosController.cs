@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using TesisFlow.Contexto.Contextos;
 using TesisFlow.Core.Servicos.Comentarios;
+using TesisFlow.Core.Servicos.Notificacoes;
 using TesisFlow.Modelo.DTOs;
 using TesisFlow.Modelo.Entidades;
 
@@ -16,13 +17,25 @@ namespace TesisFlow.Api.Controllers
         private readonly ComentarioSalvar _salvar;
         private readonly ComentarioExcluir _excluir;
         private readonly ApplicationDbContextTesisFlow _context;
+        private readonly NotificacaoServico _notificacaoServico;
 
-        public ComentariosController(ComentarioConsultar consultar, ComentarioSalvar salvar, ComentarioExcluir excluir, ApplicationDbContextTesisFlow context)
+        public ComentariosController(ComentarioConsultar consultar, ComentarioSalvar salvar, ComentarioExcluir excluir, ApplicationDbContextTesisFlow context, NotificacaoServico notificacaoServico)
         {
             _consultar = consultar;
             _salvar = salvar;
             _excluir = excluir;
             _context = context;
+            _notificacaoServico = notificacaoServico;
+        }
+
+        [HttpGet("atendimento/{atendimentoId}")]
+        public async Task<IActionResult> GetByAtendimento(int atendimentoId, [FromQuery] int skip = 0, [FromQuery] int take = 10)
+        {
+            var usuarioId = UsuarioAtual();
+            if (usuarioId <= 0) return Unauthorized();
+
+            var resultado = await _consultar.ObterPorAtendimentoPaginadoAsync(atendimentoId, Math.Max(0, skip), Math.Clamp(take, 1, 50));
+            return Ok(new { resultado.Comentarios, resultado.TemMais });
         }
 
         [HttpGet("tarefa/{tarefaId}")]
@@ -49,7 +62,7 @@ namespace TesisFlow.Api.Controllers
             var marcadorIdAspasSimples = $"data-mention='{usuarioId}'";
             var marcadorNome = "@" + usuario.Nome;
             var recentes = await _context.Comentarios.AsNoTracking()
-                .Where(c => c.Ativo && c.ComentarioPaiId == null && c.DataCriacao >= desde && c.Tarefa.Ativo
+                .Where(c => c.Ativo && c.ComentarioPaiId == null && c.DataCriacao >= desde && c.TarefaId != null && c.Tarefa!.Ativo
                     && (c.Tarefa.TarefaResponsaveis.Any(r => r.UsuarioId == usuarioId)
                         || ((c.Tarefa.Projeto.LiderId == usuarioId || c.Tarefa.Projeto.Membros.Any(m => m.UsuarioId == usuarioId && m.Ativo
                                 && m.Status == TesisFlow.Modelo.Enums.StatusConvite.Aceito))
@@ -104,32 +117,43 @@ namespace TesisFlow.Api.Controllers
             var desde = DateTime.UtcNow.AddDays(-7);
 
             var baseElegivel = _context.Comentarios.AsNoTracking()
-                .Where(c => c.Ativo && c.Tarefa.Ativo && c.UsuarioId != usuarioId && c.DataCriacao >= desde);
+                .Where(c => c.Ativo && c.TarefaId != null && c.Tarefa!.Ativo && c.UsuarioId != usuarioId && c.DataCriacao >= desde);
 
             var direcionadas = Direcionadas(baseElegivel, usuarioId, marcadorAspas, marcadorAspasSimples, marcadorNome);
             var elegiveis = Elegiveis(baseElegivel, usuarioId, marcadorAspas, marcadorAspasSimples, marcadorNome);
 
+            // A caixa de entrada prioriza o que ainda precisa de resposta: comentarios ja
+            // respondidos ficam somente no filtro "Ja respondi".
+            var pendentes = Pendentes(elegiveis, usuarioId);
+            var direcionadasPendentes = Pendentes(direcionadas, usuarioId);
+
             var contagens = new
             {
-                mencoes = await Mencionam(direcionadas, marcadorAspas, marcadorAspasSimples, marcadorNome).CountAsync(),
-                respostas = await RespondemAoUsuario(direcionadas, usuarioId).CountAsync(),
-                aguardando = await AguardandoAtencao(direcionadas, usuarioId).CountAsync(),
-                recentes = await elegiveis.CountAsync(c => c.DataCriacao >= DateTime.UtcNow.AddHours(-24)),
-                comAnexos = await ComAnexo(elegiveis).CountAsync(),
-                total = await elegiveis.CountAsync()
+                mencoes = await Mencionam(direcionadasPendentes, marcadorAspas, marcadorAspasSimples, marcadorNome).CountAsync(),
+                respostas = await RespondemAoUsuario(direcionadasPendentes, usuarioId).CountAsync(),
+                aguardando = await AguardandoAtencao(direcionadasPendentes, usuarioId).CountAsync(),
+                respondidos = await JaRespondi(elegiveis, usuarioId).CountAsync(),
+                naoVisualizados = await pendentes.CountAsync(c => !_context.ComentarioVisualizacoes
+                    .Any(v => v.ComentarioId == c.Id && v.UsuarioId == usuarioId)),
+                recentes = await pendentes.CountAsync(c => c.DataCriacao >= DateTime.UtcNow.AddHours(-24)),
+                comAnexos = await ComAnexo(pendentes).CountAsync(),
+                total = await pendentes.CountAsync()
             };
 
-            var consulta = elegiveis;
+            var consulta = pendentes;
             switch ((interacao ?? string.Empty).Trim().ToLowerInvariant())
             {
                 case "mencoes":
-                    consulta = Mencionam(direcionadas, marcadorAspas, marcadorAspasSimples, marcadorNome);
+                    consulta = Mencionam(direcionadasPendentes, marcadorAspas, marcadorAspasSimples, marcadorNome);
                     break;
                 case "respostas":
-                    consulta = RespondemAoUsuario(direcionadas, usuarioId);
+                    consulta = RespondemAoUsuario(direcionadasPendentes, usuarioId);
                     break;
                 case "aguardando":
-                    consulta = AguardandoAtencao(direcionadas, usuarioId);
+                    consulta = AguardandoAtencao(direcionadasPendentes, usuarioId);
+                    break;
+                case "respondidos":
+                    consulta = JaRespondi(elegiveis, usuarioId);
                     break;
             }
 
@@ -160,6 +184,10 @@ namespace TesisFlow.Api.Controllers
                     paiTexto = c.ComentarioPai != null ? c.ComentarioPai.Texto : null,
                     paiAutorNome = c.ComentarioPai != null ? c.ComentarioPai.Usuario.Nome : null,
                     paiAutorId = c.ComentarioPai != null ? c.ComentarioPai.UsuarioId : (int?)null,
+                    minhaRespostaData = _context.Comentarios
+                        .Where(r => r.Ativo && r.UsuarioId == usuarioId && r.ComentarioPaiId != null
+                            && r.ComentarioPaiId == (c.ComentarioPaiId ?? c.Id))
+                        .Max(r => (DateTime?)r.DataCriacao),
                     tarefaChave = c.Tarefa.Chave,
                     tarefaTitulo = c.Tarefa.Titulo,
                     colegioNome = c.Tarefa.ColegioNome,
@@ -168,6 +196,7 @@ namespace TesisFlow.Api.Controllers
                     projetoCor = c.Tarefa.Projeto.Cor,
                     projetoId = c.Tarefa.ProjetoId,
                     souResponsavel = c.Tarefa.TarefaResponsaveis.Any(r => r.UsuarioId == usuarioId),
+                    visualizado = _context.ComentarioVisualizacoes.Any(v => v.ComentarioId == c.Id && v.UsuarioId == usuarioId),
                     membros = c.Tarefa.Projeto.Membros
                         .Where(m => m.Ativo && m.Status == TesisFlow.Modelo.Enums.StatusConvite.Aceito)
                         .Select(m => new
@@ -206,6 +235,9 @@ namespace TesisFlow.Api.Controllers
                     || c.Texto.Contains(marcadorAspasSimples)
                     || c.Texto.Contains(marcadorNome),
                 respondeuAoSeuComentario = c.paiAutorId == usuarioId,
+                respondi = c.minhaRespostaData != null,
+                visualizado = c.visualizado,
+                minhaRespostaData = c.minhaRespostaData.HasValue ? ComoUtc(c.minhaRespostaData.Value) : (DateTime?)null,
                 comentouNaSuaTarefa = c.souResponsavel,
                 temAnexo = c.Texto.Contains("<img")
             }).ToList();
@@ -213,11 +245,100 @@ namespace TesisFlow.Api.Controllers
             return Ok(new { itens = lista, temMais, contagens });
         }
 
+        [HttpPost("visualizacoes")]
+        public async Task<IActionResult> MarcarVisualizados([FromBody] ComentarioVisualizacoesDTO dto)
+        {
+            var usuarioId = UsuarioAtual();
+            if (usuarioId <= 0) return Unauthorized();
+
+            var ids = (dto?.ComentarioIds ?? new List<int>())
+                .Where(id => id > 0)
+                .Distinct()
+                .Take(200)
+                .ToList();
+
+            if (ids.Count == 0) return NoContent();
+
+            var jaVisualizados = await _context.ComentarioVisualizacoes
+                .Where(v => v.UsuarioId == usuarioId && EF.Constant(ids).Contains(v.ComentarioId))
+                .Select(v => v.ComentarioId)
+                .ToListAsync();
+
+            foreach (var comentarioId in ids.Except(jaVisualizados))
+            {
+                _context.ComentarioVisualizacoes.Add(new ComentarioVisualizacao
+                {
+                    ComentarioId = comentarioId,
+                    UsuarioId = usuarioId
+                });
+            }
+
+            await _context.SaveChangesAsync();
+            return NoContent();
+        }
+
         [HttpPost]
         public async Task<IActionResult> Post([FromBody] ComentarioSalvarDTO dto)
         {
+            if (UsuarioAtual() <= 0) return Unauthorized();
+            if (string.IsNullOrWhiteSpace(dto.Texto)) return BadRequest(new { mensagem = "Texto do comentario e obrigatorio." });
+            if (dto.TarefaId == null && dto.AtendimentoId == null)
+                return BadRequest(new { mensagem = "Informe a tarefa ou o atendimento do comentario." });
+
             var comentario = await _salvar.CriarAsync(dto);
-            return Created(string.Empty, comentario);
+            var criado = await _context.Comentarios.AsNoTracking()
+                .Include(c => c.Usuario)
+                .FirstAsync(c => c.Id == comentario.Id);
+
+            // Notifica (em tempo real) os interessados: responsaveis da tarefa e autor do comentario pai.
+            if (dto.TarefaId.HasValue)
+            {
+                try
+                {
+                    var tarefa = await _context.Tarefas.AsNoTracking()
+                        .Include(t => t.TarefaResponsaveis)
+                        .FirstOrDefaultAsync(t => t.Id == dto.TarefaId.Value);
+                    if (tarefa != null)
+                    {
+                        var destinatarios = new HashSet<int>();
+                        foreach (var r in tarefa.TarefaResponsaveis)
+                        {
+                            if (r.UsuarioId != comentario.UsuarioId)
+                                destinatarios.Add(r.UsuarioId);
+                        }
+                        if (dto.ComentarioPaiId.HasValue)
+                        {
+                            var pai = await _context.Comentarios.AsNoTracking()
+                                .FirstOrDefaultAsync(c => c.Id == dto.ComentarioPaiId.Value);
+                            if (pai != null && pai.UsuarioId != comentario.UsuarioId)
+                                destinatarios.Add(pai.UsuarioId);
+                        }
+
+                        var autorNome = criado.Usuario?.Nome ?? "Alguem";
+                        var titulo = dto.ComentarioPaiId.HasValue
+                            ? $"{autorNome} respondeu seu comentario em {tarefa.Chave}"
+                            : $"{autorNome} comentou em {tarefa.Chave}";
+
+                        foreach (var dest in destinatarios)
+                        {
+                            await _notificacaoServico.CriarENotificarAsync(
+                                titulo,
+                                null,
+                                "comentario",
+                                $"/tarefas/{tarefa.Chave}",
+                                dest,
+                                tarefa.Id,
+                                tarefa.ProjetoId);
+                        }
+                    }
+                }
+                catch
+                {
+                    // Nao bloqueia a criacao do comentario por falha na notificacao.
+                }
+            }
+
+            return Created(string.Empty, ComentarioConsultar.MapToDTO(criado));
         }
 
         [HttpPut("{id}")]
@@ -226,10 +347,12 @@ namespace TesisFlow.Api.Controllers
             if (!await EhDonoOuAdminAsync(id))
                 return Forbid();
 
+            if (string.IsNullOrWhiteSpace(dto.Texto)) return BadRequest(new { mensagem = "Texto do comentario e obrigatorio." });
+
             try
             {
                 var comentario = await _salvar.AtualizarAsync(id, dto);
-                return Ok(comentario);
+                return Ok(ComentarioConsultar.MapToDTO(comentario));
             }
             catch (KeyNotFoundException)
             {
@@ -378,10 +501,20 @@ namespace TesisFlow.Api.Controllers
                 || c.Texto.Contains(marcadorAspasSimples)
                 || c.Texto.Contains(marcadorNome)
                 || (c.ComentarioPaiId != null && c.ComentarioPai!.UsuarioId == usuarioId)
-                || c.Tarefa.TarefaResponsaveis.Any(r => r.UsuarioId == usuarioId));
+                || (c.TarefaId != null && c.Tarefa!.TarefaResponsaveis.Any(r => r.UsuarioId == usuarioId)));
 
         private static IQueryable<Comentario> ComAnexo(IQueryable<Comentario> consulta) =>
             consulta.Where(c => c.Texto.Contains("<img"));
+
+        private IQueryable<Comentario> Pendentes(IQueryable<Comentario> consulta, int usuarioId) =>
+            consulta.Where(c => !_context.Comentarios.Any(r => r.Ativo && r.UsuarioId == usuarioId
+                && r.ComentarioPaiId != null
+                && r.ComentarioPaiId == (c.ComentarioPaiId ?? c.Id)));
+
+        private IQueryable<Comentario> JaRespondi(IQueryable<Comentario> consulta, int usuarioId) =>
+            consulta.Where(c => _context.Comentarios.Any(r => r.Ativo && r.UsuarioId == usuarioId
+                && r.ComentarioPaiId != null
+                && r.ComentarioPaiId == (c.ComentarioPaiId ?? c.Id)));
 
         private IQueryable<Comentario> AguardandoAtencao(IQueryable<Comentario> consulta, int usuarioId) =>
             consulta.Where(c => !_context.Comentarios.Any(r => r.Ativo && r.UsuarioId == usuarioId

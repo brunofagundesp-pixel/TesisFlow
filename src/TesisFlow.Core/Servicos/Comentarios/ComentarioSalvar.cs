@@ -19,6 +19,7 @@ namespace TesisFlow.Core.Servicos.Comentarios
             {
                 Texto = dto.Texto,
                 TarefaId = dto.TarefaId,
+                AtendimentoId = dto.AtendimentoId,
                 UsuarioId = dto.UsuarioId,
                 ComentarioPaiId = dto.ComentarioPaiId
             };

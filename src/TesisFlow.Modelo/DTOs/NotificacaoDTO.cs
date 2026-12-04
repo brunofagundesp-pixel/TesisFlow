@@ -12,6 +12,8 @@ namespace TesisFlow.Modelo.DTOs
         public int? TargetUserId { get; set; }
         public int? TarefaId { get; set; }
         public int? ProjetoId { get; set; }
+        public string? ProjetoNome { get; set; }
+        public int? TarefaStatus { get; set; }
     }
 
     public class NotificacaoSalvarDTO

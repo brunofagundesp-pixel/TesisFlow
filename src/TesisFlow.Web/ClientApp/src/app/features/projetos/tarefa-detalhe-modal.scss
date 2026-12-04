@@ -76,11 +76,42 @@
   padding-right: 0.5rem;
 }
 
+.coluna-direita {
+  display: flex;
+  gap: 1rem;
+  width: 100%;
+  align-items: stretch;
+  margin-top: 2rem;
+
+  @media (max-width: 900px) {
+    flex-direction: column;
+    .subtarefas-metade {
+      width: 100%;
+      flex: none;
+    }
+  }
+}
+
+.subtarefas-metade {
+  flex: 1;
+  min-width: 0;
+  max-width: 100%;
+}
+
 .modal-sidebar {
   width: 260px;
   flex-shrink: 0;
   overflow-y: auto;
   max-height: calc(85vh - 130px);
+}
+
+@media (max-width: 768px) {
+  .modal-body {
+    flex-direction: column;
+  }
+  .modal-sidebar {
+    width: 100%;
+  }
 }
 
 .modal-footer {

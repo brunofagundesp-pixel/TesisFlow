@@ -1,4 +1,4 @@
-import { Component, EventEmitter, Input, OnChanges, Output, SimpleChanges } from '@angular/core';
+import { Component, EventEmitter, Input, OnChanges, Output, SimpleChanges, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
@@ -35,7 +35,7 @@ const STATUS_LABELS: Record<number, string> = {
   standalone: true,
   imports: [DatePipe, MatButtonModule, MatIconModule, MatTooltipModule, AuthUrlPipe],
   template: `
-    <section class="subtarefas">
+    <div class="subtarefas-bloco">
       <header class="subtarefas-header">
         <div class="subtarefas-titulo">
           <mat-icon>account_tree</mat-icon>
@@ -44,12 +44,15 @@ const STATUS_LABELS: Record<number, string> = {
             <span class="subtarefas-count">{{ subtarefas.length }}</span>
           }
         </div>
-        <button mat-stroked-button type="button" class="subtarefas-nova" (click)="criarSubtarefa()">
+        @if (!somenteLeitura) {
+          <button mat-stroked-button type="button" class="subtarefas-nova" (click)="criarSubtarefa()">
           <mat-icon>add</mat-icon>
           Nova subtarefa
         </button>
+        }
       </header>
 
+      <section class="subtarefas">
       @if (carregando) {
         <p class="subtarefas-vazio">Carregando...</p>
       } @else if (!subtarefas.length) {
@@ -79,7 +82,8 @@ const STATUS_LABELS: Record<number, string> = {
           }
         </div>
       }
-    </section>
+      </section>
+    </div>
   `,
   styles: [`
     .subtarefas {
@@ -94,8 +98,15 @@ const STATUS_LABELS: Record<number, string> = {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 0.75rem;
+      flex-wrap: nowrap;
+      gap: 0.5rem 0.75rem;
       margin-bottom: 0.6rem;
+      overflow: visible;
+    }
+
+    .subtarefas-titulo {
+      flex-shrink: 1;
+      min-width: 0;
     }
 
     .subtarefas-titulo {
@@ -128,6 +139,23 @@ const STATUS_LABELS: Record<number, string> = {
       mat-icon { font-size: 1rem; width: 1rem; height: 1rem; }
     }
 
+    .subtarefas-checklist-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      font-size: 0.76rem;
+      color: var(--tf-text-muted);
+      cursor: pointer;
+      user-select: none;
+
+      input[type='checkbox'] {
+        width: 15px;
+        height: 15px;
+        accent-color: var(--tf-primary);
+        cursor: pointer;
+      }
+    }
+
     .subtarefas-vazio {
       margin: 0.35rem 0 0.1rem;
       font-size: 0.8rem;
@@ -138,6 +166,47 @@ const STATUS_LABELS: Record<number, string> = {
       display: flex;
       flex-direction: column;
       gap: 2px;
+    }
+
+    /* Checklist simples: 5 linhas visiveis e rolagem interna depois disso. */
+    .subtarefas-lista--checklist {
+      max-height: 9.2rem;
+      overflow-y: auto;
+      padding-right: 0.2rem;
+    }
+
+    .subtarefa-check {
+      display: flex;
+      align-items: flex-start;
+      gap: 0.5rem;
+      padding: 0.3rem 0.3rem;
+      border-radius: 8px;
+      font-size: 0.82rem;
+      line-height: 1.35;
+      color: var(--tf-text);
+      cursor: pointer;
+
+      &:hover { background: var(--tf-hover); }
+
+      input[type='checkbox'] {
+        width: 16px;
+        height: 16px;
+        margin: 0.1rem 0 0;
+        flex-shrink: 0;
+        accent-color: var(--tf-primary);
+        cursor: pointer;
+      }
+    }
+
+    .subtarefa-check-texto {
+      flex: 1;
+      min-width: 0;
+      overflow-wrap: anywhere;
+
+      &--feita {
+        color: var(--tf-text-muted);
+        text-decoration: line-through;
+      }
     }
 
     .subtarefa-item {
@@ -223,6 +292,7 @@ const STATUS_LABELS: Record<number, string> = {
 })
 export class SubtarefasTarefaComponent implements OnChanges {
   @Input() tarefa!: Tarefa;
+  @Input() somenteLeitura = false;
   @Output() abrir = new EventEmitter<Tarefa>();
   @Output() criada = new EventEmitter<void>();
 
@@ -293,6 +363,7 @@ export class SubtarefasTarefaComponent implements OnChanges {
       });
     });
   }
+
 
   statusIcone(status: StatusTarefa): string {
     return STATUS_ICONES[status] ?? 'radio_button_unchecked';

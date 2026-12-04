@@ -27,10 +27,18 @@
         </mat-form-field>
       </mat-expansion-panel>
 
+      <mat-expansion-panel [expanded]="true" class="atividade-panel" togglePosition="before">
+        <mat-expansion-panel-header>
+          <mat-panel-title>Atividade</mat-panel-title>
+        </mat-expansion-panel-header>
+
+        <app-atividade-atendimento [atendimentoId]="data.atendimento.id"></app-atividade-atendimento>
+      </mat-expansion-panel>
+
       @if (temVinculo) {
         <mat-expansion-panel [expanded]="true" class="atividade-panel" togglePosition="before">
           <mat-expansion-panel-header>
-            <mat-panel-title>Histórico</mat-panel-title>
+            <mat-panel-title>Histórico da tarefa</mat-panel-title>
           </mat-expansion-panel-header>
 
           @if (carregando) {

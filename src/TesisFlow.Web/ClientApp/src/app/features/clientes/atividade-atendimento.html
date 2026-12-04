@@ -1,0 +1,166 @@
+<div class="atividade-atendimento">
+  <div class="atividade-tabs">
+    <button type="button" class="tab-btn" [class.tab-btn--active]="aba === 'comentarios'" (click)="aba = 'comentarios'">Comentarios</button>
+    <button type="button" class="tab-btn" [class.tab-btn--active]="aba === 'historico'" (click)="aba = 'historico'">Historico</button>
+  </div>
+
+  @if (aba === 'comentarios') {
+    <div class="editor-container novo-comentario-editor" #novoEditor>
+      <div class="editor-toolbar">
+        <button type="button" class="toolbar-btn" (mousedown)="$event.preventDefault(); format('bold')" title="Negrito"><b>B</b></button>
+        <button type="button" class="toolbar-btn" (mousedown)="$event.preventDefault(); format('italic')" title="Italico"><i>I</i></button>
+        <button type="button" class="toolbar-btn" (mousedown)="$event.preventDefault(); format('underline')" title="Sublinhado"><u>U</u></button>
+        <button type="button" class="toolbar-btn" (mousedown)="$event.preventDefault(); format('insertUnorderedList')" title="Lista">&bull;</button>
+        <button type="button" class="toolbar-btn" (mousedown)="$event.preventDefault(); format('insertOrderedList')" title="Lista numerada">1.</button>
+        <button type="button" class="toolbar-btn" (mousedown)="$event.preventDefault(); format('formatBlock', 'pre')" title="Codigo">&lt;/&gt;</button>
+        <button type="button" class="toolbar-btn toolbar-btn-save" (click)="enviarComentario()" [disabled]="enviando">Enviar</button>
+      </div>
+      <div class="editor-content" contenteditable="true" placeholder="Adicionar um comentario..." (paste)="onComentarioPaste($event)"></div>
+    </div>
+
+    @if (carregando) {
+      <div class="atividade-loading">Carregando comentarios...</div>
+    } @else {
+      <div class="comentarios-list">
+        @for (c of comentariosPrincipais(); track c.id) {
+          <div class="comentario-item">
+            <div class="comentario-avatar">
+              @if (c.usuarioFoto) { <img [src]="c.usuarioFoto | authUrl" alt="" /> } @else { {{ c.usuarioNome.charAt(0) }} }
+            </div>
+            <div class="comentario-body">
+              <div class="comentario-header">
+                <span class="comentario-autor">{{ c.usuarioNome }}</span>
+                <span class="comentario-data">{{ c.dataCriacao | date:'dd/MM/yyyy HH:mm' }}</span>
+              </div>
+
+              @if (editandoId === c.id) {
+                <div class="editor-container atendimento-comentario-editor-{{c.id}}">
+                  <div class="editor-toolbar">
+                    <button type="button" class="toolbar-btn" (mousedown)="$event.preventDefault(); format('bold')"><b>B</b></button>
+                    <button type="button" class="toolbar-btn" (mousedown)="$event.preventDefault(); format('italic')"><i>I</i></button>
+                    <button type="button" class="toolbar-btn" (mousedown)="$event.preventDefault(); format('underline')"><u>U</u></button>
+                    <button type="button" class="toolbar-btn toolbar-btn-save" (click)="salvarEdicao(c)">Salvar</button>
+                    <button type="button" class="toolbar-btn" (click)="cancelarEdicao()">Cancelar</button>
+                  </div>
+                  <div class="editor-content" contenteditable="true" [innerHTML]="editHtml" (paste)="onComentarioPaste($event)"></div>
+                </div>
+              } @else {
+                <div class="comentario-texto" [innerHTML]="c.texto" (click)="onEditorClick($event)"></div>
+                <div class="comentario-actions">
+                  <app-reacao-picker [emojis]="emojis" [active]="minhaReacao[c.id] || ''" (selecionar)="reagir(c, $event)"></app-reacao-picker>
+                  @if (getReacoes(c).length > 0) {
+                    <div class="reacoes-display">
+                      @for (r of getReacoes(c); track r.emoji) {
+                        <span class="reacao-chip" [matTooltip]="r.usuarios.map(u => u.usuarioNome).join(', ')" matTooltipPosition="above">
+                          {{ r.emoji }} {{ r.quantidade }}
+                        </span>
+                      }
+                    </div>
+                  }
+                  <button type="button" class="action-btn" (click)="responder(c)">
+                    <mat-icon>reply</mat-icon>
+                    Responder
+                  </button>
+                  @if (isOwner(c)) {
+                    <button type="button" class="action-btn" (click)="iniciarEdicao(c)">
+                      <mat-icon>edit</mat-icon>
+                      Editar
+                    </button>
+                    <button type="button" class="action-btn action-btn-danger" (click)="excluir(c)">
+                      <mat-icon>delete</mat-icon>
+                      Excluir
+                    </button>
+                  }
+                </div>
+              }
+
+              @for (resp of respostasDoComentario(c.id); track resp.id) {
+                <div class="comentario-item comentario-resposta">
+                  <div class="comentario-avatar">
+                    @if (resp.usuarioFoto) { <img [src]="resp.usuarioFoto | authUrl" alt="" /> } @else { {{ resp.usuarioNome.charAt(0) }} }
+                  </div>
+                  <div class="comentario-body">
+                    <div class="comentario-header">
+                      <span class="comentario-autor">{{ resp.usuarioNome }}</span>
+                      <span class="comentario-data">{{ resp.dataCriacao | date:'dd/MM/yyyy HH:mm' }}</span>
+                    </div>
+                    <div class="comentario-texto" [innerHTML]="resp.texto" (click)="onEditorClick($event)"></div>
+                    <div class="comentario-actions">
+                      <app-reacao-picker [emojis]="emojis" [active]="minhaReacao[resp.id] || ''" (selecionar)="reagir(resp, $event)"></app-reacao-picker>
+                      @if (getReacoes(resp).length > 0) {
+                        <div class="reacoes-display">
+                          @for (r of getReacoes(resp); track r.emoji) {
+                            <span class="reacao-chip" [matTooltip]="r.usuarios.map(u => u.usuarioNome).join(', ')" matTooltipPosition="above">
+                              {{ r.emoji }} {{ r.quantidade }}
+                            </span>
+                          }
+                        </div>
+                      }
+                      @if (isOwner(resp)) {
+                        <button type="button" class="action-btn" (click)="iniciarEdicao(resp)">
+                          <mat-icon>edit</mat-icon>
+                          Editar
+                        </button>
+                        <button type="button" class="action-btn action-btn-danger" (click)="excluir(resp)">
+                          <mat-icon>delete</mat-icon>
+                          Excluir
+                        </button>
+                      }
+                    </div>
+                  </div>
+                </div>
+              }
+
+              @if (respondendoId === c.id) {
+                <div class="editor-container atendimento-resposta-editor-{{c.id}} comentario-resposta-editor">
+                  <div class="editor-toolbar">
+                    <button type="button" class="toolbar-btn" (mousedown)="$event.preventDefault(); format('bold')"><b>B</b></button>
+                    <button type="button" class="toolbar-btn" (mousedown)="$event.preventDefault(); format('italic')"><i>I</i></button>
+                    <button type="button" class="toolbar-btn" (mousedown)="$event.preventDefault(); format('underline')"><u>U</u></button>
+                    <button type="button" class="toolbar-btn toolbar-btn-save" (click)="enviarResposta(c)">Responder</button>
+                    <button type="button" class="toolbar-btn" (click)="cancelarResposta()">Cancelar</button>
+                  </div>
+                  <div class="editor-content" contenteditable="true" [innerHTML]="respostaHtml" (paste)="onComentarioPaste($event)"></div>
+                </div>
+              }
+            </div>
+          </div>
+        } @empty {
+          <p class="comentario-vazio">Nenhum comentario ainda.</p>
+        }
+      </div>
+
+      @if (temMais) {
+        <button type="button" class="ver-mais-comentarios" (click)="carregarMaisComentarios()" [disabled]="carregandoMais">
+          {{ carregandoMais ? 'Carregando...' : 'Ver mais comentarios' }}
+        </button>
+      }
+    }
+  }
+
+  @if (aba === 'historico') {
+    @if (carregandoHistorico) {
+      <div class="atividade-loading">Carregando historico...</div>
+    } @else if (historico.length === 0) {
+      <p class="comentario-vazio">Nenhuma alteracao registrada ainda.</p>
+    } @else {
+      <div class="historico-list">
+        @for (h of historico; track h.id) {
+          <div class="historico-item">
+            <div class="historico-icon">
+              <mat-icon>edit</mat-icon>
+            </div>
+            <div class="historico-body">
+              <p>
+                <strong>{{ h.usuarioNome }}</strong> alterou <em>{{ h.campo }}</em><br />
+                <span class="historico-diff">{{ h.valorAntigo || 'Nenhum' }}</span> &rarr;
+                <span class="historico-diff">{{ h.valorNovo || 'Nenhum' }}</span>
+              </p>
+              <span class="historico-data">{{ h.dataCriacao | date:'dd/MM/yyyy HH:mm' }} · {{ h.usuarioNome }}</span>
+            </div>
+          </div>
+        }
+      </div>
+    }
+  }
+</div>

@@ -23,11 +23,22 @@ namespace TesisFlow.Core.Servicos.Comentarios
             };
         }
 
-        private static ComentarioDTO MapToDTO(Comentario c) => new()
+        public async Task<ComentariosPaginadoDTO> ObterPorAtendimentoPaginadoAsync(int atendimentoId, int skip, int take)
+        {
+            var (comentarios, temMais) = await _repositorio.ObterPorAtendimentoPaginadoAsync(atendimentoId, skip, take);
+            return new ComentariosPaginadoDTO
+            {
+                Comentarios = comentarios.Select(MapToDTO).ToList(),
+                TemMais = temMais
+            };
+        }
+
+        public static ComentarioDTO MapToDTO(Comentario c) => new()
         {
             Id = c.Id,
             Texto = c.Texto,
             TarefaId = c.TarefaId,
+            AtendimentoId = c.AtendimentoId,
             UsuarioId = c.UsuarioId,
             UsuarioNome = c.Usuario?.Nome ?? string.Empty,
             UsuarioFoto = c.Usuario?.Foto,
