@@ -140,8 +140,10 @@ export class MencaoDropdownComponent implements OnChanges {
       this.scrollAtivo();
     } else if (event.key === 'Enter') {
       event.preventDefault();
+      event.stopImmediatePropagation();
       const m = this.filtrados[this.indiceSelecionado];
       if (m) this.selecionar(m);
+      return;
     } else if (event.key === 'Escape') {
       event.preventDefault();
       this.fechar.emit();

@@ -431,29 +431,56 @@ export class TarefaDetalheSidebarComponent implements OnChanges, OnDestroy {
     const editor = document.querySelector('.novo-comentario-editor .editor-content') as HTMLElement;
     if (!editor) return;
 
-    const termo = this.escapeRegex(this.mencaoTermo);
+    const termo = this.mencaoTermo;
     const mencaoHtml = `<span data-mention="${membro.usuarioId}" class="mencao-tag">@${membro.usuarioNome}</span>&nbsp;`;
-    const html = editor.innerHTML;
-    // preserva quebras finais (<br>) para nao perder a posicao do cursor
-    const trailingMatch = html.match(/(<br\s*\/?>|\s)+$/i);
-    const trailing = trailingMatch ? trailingMatch[0] : '';
-    const core = trailing ? html.slice(0, html.length - trailing.length) : html;
-    const novoCore = core.replace(new RegExp(`@${termo}$`), mencaoHtml);
-    const novoHtml = novoCore + trailing;
 
-    editor.innerHTML = novoHtml;
-    this.novoComentarioHtml = novoHtml;
+    editor.focus();
+    const sel = window.getSelection();
+    let replaced = false;
+    if (sel && sel.rangeCount > 0) {
+      const range = sel.getRangeAt(0);
+      const node = range.startContainer;
+      if (node.nodeType === Node.TEXT_NODE) {
+        const text = node.textContent || '';
+        const offset = range.startOffset;
+        let at = -1;
+        if (termo && offset >= termo.length + 1 && text.substring(offset - termo.length - 1, offset - termo.length) === '@' && text.substring(offset - termo.length, offset) === termo) {
+          at = offset - termo.length - 1;
+        } else {
+          at = text.lastIndexOf('@' + termo, offset);
+        }
+        if (at >= 0) {
+          range.setStart(node, at);
+          range.setEnd(node, at + 1 + termo.length);
+          range.deleteContents();
+          const frag = (document as any).createRange().createContextualFragment(mencaoHtml);
+          range.insertNode(frag);
+          replaced = true;
+        }
+      }
+    }
+
+    if (!replaced) {
+      const html = editor.innerHTML;
+      const trailingMatch = html.match(/(<br\s*\/?>|\s)+$/i);
+      const trailing = trailingMatch ? trailingMatch[0] : '';
+      const core = trailing ? html.slice(0, html.length - trailing.length) : html;
+      const novoCore = core.replace(new RegExp(`@${this.escapeRegex(termo)}$`), mencaoHtml);
+      editor.innerHTML = novoCore + trailing;
+    }
+
+    this.novoComentarioHtml = editor.innerHTML;
 
     setTimeout(() => {
-      editor.innerHTML = novoHtml;
-      this.novoComentarioHtml = novoHtml;
+      editor.innerHTML = this.novoComentarioHtml;
+      this.novoComentarioHtml = editor.innerHTML;
       editor.focus();
-      const range = document.createRange();
-      range.selectNodeContents(editor);
-      range.collapse(false);
-      const sel = window.getSelection();
-      sel?.removeAllRanges();
-      sel?.addRange(range);
+      const r = document.createRange();
+      r.selectNodeContents(editor);
+      r.collapse(false);
+      const s = window.getSelection();
+      s?.removeAllRanges();
+      s?.addRange(r);
     });
   }
 
