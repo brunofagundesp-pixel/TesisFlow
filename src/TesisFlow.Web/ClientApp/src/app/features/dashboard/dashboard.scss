@@ -165,11 +165,17 @@
 }
 
 .comentarios-filtros {
+  position: -webkit-sticky;
   position: sticky;
   top: 1rem;
+  align-self: start;
+  height: fit-content;
+  max-height: calc(100vh - 2rem);
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
+  z-index: 5;
 }
 
 .filtro-card {
