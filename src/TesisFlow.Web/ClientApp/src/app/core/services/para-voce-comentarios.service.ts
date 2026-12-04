@@ -14,6 +14,7 @@ export class ParaVoceComentariosService implements OnDestroy {
 
   constructor(private comentarioService: ComentarioService) {
     this.sub = this.notificacaoService.novaNotificacao$.subscribe(n => {
+      console.log('[ParaVoce] novaNotificacao', n.tipo, n.id);
       if (n.tipo === 'comentario' || n.tipo === 'mencao') {
         this.recarregar();
       }

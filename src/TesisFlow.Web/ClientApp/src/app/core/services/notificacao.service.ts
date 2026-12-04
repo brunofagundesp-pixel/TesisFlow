@@ -257,6 +257,7 @@ export class NotificacaoService {
 
     this.hubConnection.on('ReceberNotificacao', (notificacao: NotificacaoRaw) => {
       const normalizada = normalizar(notificacao);
+      console.log('[SignalR] ReceberNotificacao', normalizada);
       this._notificacoes.update(lista => [
         normalizada,
         ...lista,

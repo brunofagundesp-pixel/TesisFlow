@@ -369,6 +369,7 @@ namespace TesisFlow.Api.Controllers
                             ? $"{autorNome} respondeu seu comentario em {tarefa.Chave}"
                             : $"{autorNome} comentou em {tarefa.Chave}";
 
+                        Console.WriteLine($"[Comentario] tarefa={tarefa.Id} destinatarios={destinatarios.Count} ({string.Join(",", destinatarios)})");
                         foreach (var dest in destinatarios)
                         {
                             await _notificacaoServico.CriarENotificarAsync(
@@ -379,11 +380,13 @@ namespace TesisFlow.Api.Controllers
                                 dest,
                                 tarefa.Id,
                                 tarefa.ProjetoId);
+                            Console.WriteLine($"[Comentario] notificacao enviada para {dest}");
                         }
                     }
                 }
-                catch
+                catch (Exception ex)
                 {
+                    Console.WriteLine($"[Comentario] ERRO notificacao: {ex}");
                     // Nao bloqueia a criacao do comentario por falha na notificacao.
                 }
             }
