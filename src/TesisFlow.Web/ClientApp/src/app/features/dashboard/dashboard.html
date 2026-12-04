@@ -340,10 +340,11 @@
               <input type="text" [(ngModel)]="buscaTexto" placeholder="Pesquisar na mensagem..." (keyup.enter)="aplicarBusca()" />
             </div>
 
-            <button mat-stroked-button class="filtro-dropdown-btn" [matMenuTriggerFor]="menuEscola" [matBadge]="filtroEscolas.size" [matBadgeHidden]="filtroEscolas.size === 0" matBadgeColor="accent">
+            <div class="filtro-select-multi" [matMenuTriggerFor]="menuEscola">
               <mat-icon>school</mat-icon>
-              Escola
-            </button>
+              <span class="filtro-select-multi-texto">{{ filtroEscolas.size ? filtroEscolas.size + ' escola(s)' : 'Escola' }}</span>
+              <mat-icon class="filtro-select-multi-seta">expand_more</mat-icon>
+            </div>
             <mat-menu #menuEscola="matMenu" class="filtro-menu" (click)="$event.stopPropagation()">
               <div class="filtro-menu-conteudo" (click)="$event.stopPropagation()">
                 <input class="filtro-busca" type="text" placeholder="Pesquisar escola..." [(ngModel)]="buscaEscola" (click)="$event.stopPropagation()" />
@@ -360,10 +361,11 @@
               </div>
             </mat-menu>
 
-            <button mat-stroked-button class="filtro-dropdown-btn" [matMenuTriggerFor]="menuResponsavel" [matBadge]="filtroResponsaveis.size" [matBadgeHidden]="filtroResponsaveis.size === 0" matBadgeColor="accent">
+            <div class="filtro-select-multi" [matMenuTriggerFor]="menuResponsavel">
               <mat-icon>person</mat-icon>
-              Responsavel
-            </button>
+              <span class="filtro-select-multi-texto">{{ filtroResponsaveis.size ? filtroResponsaveis.size + ' responsavel(is)' : 'Responsavel' }}</span>
+              <mat-icon class="filtro-select-multi-seta">expand_more</mat-icon>
+            </div>
             <mat-menu #menuResponsavel="matMenu" class="filtro-menu" (click)="$event.stopPropagation()">
               <div class="filtro-menu-conteudo" (click)="$event.stopPropagation()">
                 <input class="filtro-busca" type="text" placeholder="Pesquisar responsavel..." [(ngModel)]="buscaResponsavel" (click)="$event.stopPropagation()" />
@@ -380,10 +382,11 @@
               </div>
             </mat-menu>
 
-            <button mat-stroked-button class="filtro-dropdown-btn" [matMenuTriggerFor]="menuAutor" [matBadge]="filtroAutores.size" [matBadgeHidden]="filtroAutores.size === 0" matBadgeColor="accent">
+            <div class="filtro-select-multi" [matMenuTriggerFor]="menuAutor">
               <mat-icon>edit</mat-icon>
-              Quem enviou
-            </button>
+              <span class="filtro-select-multi-texto">{{ filtroAutores.size ? filtroAutores.size + ' autor(es)' : 'Quem enviou' }}</span>
+              <mat-icon class="filtro-select-multi-seta">expand_more</mat-icon>
+            </div>
             <mat-menu #menuAutor="matMenu" class="filtro-menu" (click)="$event.stopPropagation()">
               <div class="filtro-menu-conteudo" (click)="$event.stopPropagation()">
                 <input class="filtro-busca" type="text" placeholder="Pesquisar autor..." [(ngModel)]="buscaAutor" (click)="$event.stopPropagation()" />
