@@ -26,14 +26,6 @@ export class ParaVoceComentariosService implements OnDestroy {
   }
 
   atualizar(naoVisualizados: number): void {
-    const anterior = this._novos();
-    if (this.inicializado && naoVisualizados > anterior) {
-      try {
-        const audio = new Audio('/sounds/snapchat-notification.mp3');
-        audio.volume = 0.5;
-        audio.play().catch(() => {});
-      } catch {}
-    }
     this._novos.set(naoVisualizados);
     if (!this.inicializado) this.inicializado = true;
   }

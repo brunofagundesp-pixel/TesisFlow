@@ -238,7 +238,11 @@ export class NotificacaoService {
     if (play) play.catch(() => {});
   }
 
+  private ultimoSomEm = 0;
   private tocarSnapchat(): void {
+    const agora = Date.now();
+    if (agora - this.ultimoSomEm < 1200) return;
+    this.ultimoSomEm = agora;
     const audio = this.snapchatSound;
     audio.currentTime = 0;
     audio.volume = 0.5;
