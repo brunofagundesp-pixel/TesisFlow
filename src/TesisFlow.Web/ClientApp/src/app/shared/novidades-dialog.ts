@@ -14,14 +14,14 @@ export interface NovidadeItem {
 }
 
 export const NOVIDADES_ATUAIS: NovidadeItem[] = [
-  { titulo: 'Central de notificações', descricao: 'Nova central com filtros por tipo (incluindo "Alterações" de status), status da tarefa, ordenação e agrupamento por período, com itens compactos e skeleton de carregamento.', dica: 'Use a aba "Alterações" para ver mudanças de status.', icone: 'notifications', cor: '#3b82f6' },
+  { titulo: 'Central de notificações', descricao: 'Nova central com filtros por tipo (incluindo "Alterações" de status), status da tarefa, ordenação e agrupamento por período, com itens compactos.', dica: 'Use a aba "Alterações" para ver mudanças de status.', icone: 'notifications', cor: '#3b82f6' },
   { titulo: 'Para você → Comentários', descricao: 'Aba "Comentários" mostra só comentários novos não respondidos; os já respondidos aparecem via filtro. Contador e badge atualizam em tempo real.', dica: 'Responda para tirar da lista de pendentes.', icone: 'mark_chat_unread', cor: '#10b981' },
-  { titulo: 'Checklist independente', descricao: 'Checklist próprio da tarefa, com texto simples, altura limitada a ~5 linhas e rolagem. Fica ao lado das subtarefas ocupando 6 colunas.', dica: 'Adicione itens rapidamente com Enter.', icone: 'checklist', cor: '#8b5cf6' },
-  { titulo: 'Subtarefas e checklist lado a lado', descricao: 'Subtarefas em lista detalhada e checklist independente lado a lado no modal, na página e no drawer.', dica: 'Em telas pequenas eles empilham em largura total.', icone: 'view_column', cor: '#f59e0b' },
+  { titulo: 'Checklist independente', descricao: 'Checklist próprio da tarefa, com texto simples e rolagem, ao lado das subtarefas.', dica: 'Adicione itens rapidamente com Enter.', icone: 'checklist', cor: '#8b5cf6' },
+  { titulo: 'Subtarefas e checklist lado a lado', descricao: 'Subtarefas em lista detalhada e checklist independente lado a lado no modal, na página e no drawer.', dica: 'Em telas pequenas eles empilham automaticamente.', icone: 'view_column', cor: '#f59e0b' },
   { titulo: 'Página /tarefas/:chave', descricao: 'Página dedicada da tarefa com campo de responsáveis e navegação fluida entre tarefas sem travar.', dica: 'Clique na chave da tarefa para abrir.', icone: 'open_in_new', cor: '#ec4899' },
   { titulo: '@menção por teclado', descricao: 'No editor de comentário, navegue as sugestões com setas e selecione com Enter; o cursor fica à frente da menção.', dica: 'Digite @ para mencionar alguém.', icone: 'alternate_email', cor: '#6366f1' },
   { titulo: 'Comentários em tempo real', descricao: 'Novos comentários disparam notificação instantânea com som e atualizam o contador de "Para você".', dica: 'Mantenha o som ativo para não perder nada.', icone: 'campaign', cor: '#f97316' },
-  { titulo: 'Cards de comentário em masonry', descricao: 'Comentários exibidos em 2 colunas estilo Pinterest, com altura que cresce conforme o conteúdo.', dica: 'Visualize mais comentários de uma vez.', icone: 'dashboard', cor: '#14b8a6' },
+  { titulo: 'Cards de comentário em masonry', descricao: 'Comentários exibidos em cards que crescem conforme o conteúdo, estilo Pinterest.', dica: 'Visualize mais comentários de uma vez.', icone: 'dashboard', cor: '#14b8a6' },
   { titulo: 'Segurança de edição', descricao: 'Apenas o criador, os responsáveis e administradores podem alterar status, campos, anexos, checklist e subtarefas.', dica: 'Outros usuários veem a tarefa em modo leitura.', icone: 'lock', cor: '#0ea5e9' },
   { titulo: 'Busca por colégio no kanban', descricao: 'A pesquisa do kanban (e do dashboard admin) agora também encontra tarefas pelo nome do colégio.', dica: 'Digite o nome do colégio para filtrar.', icone: 'search', cor: '#7c3aed' },
 ];
