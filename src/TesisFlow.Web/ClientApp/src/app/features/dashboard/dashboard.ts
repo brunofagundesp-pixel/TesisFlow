@@ -7,6 +7,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { MatMenuModule } from '@angular/material/menu';
 import { DatePipe } from '@angular/common';
 import { forkJoin, Subscription } from 'rxjs';
 import { comToken, tokenizarHtml } from '../../core/auth-url';
@@ -44,7 +45,7 @@ const STATUS_LABEL: Record<number, string> = {
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [RouterLink, MatIconModule, MatButtonModule, MatProgressSpinnerModule, MatSnackBarModule, MatTooltipModule, DatePipe, AuthUrlPipe, FormsModule, MencaoDropdownComponent],
+  imports: [RouterLink, MatIconModule, MatButtonModule, MatProgressSpinnerModule, MatSnackBarModule, MatTooltipModule, MatMenuModule, DatePipe, AuthUrlPipe, FormsModule, MencaoDropdownComponent],
   templateUrl: './dashboard.html',
   styleUrl: './dashboard.scss',
 })

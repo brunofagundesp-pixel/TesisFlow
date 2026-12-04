@@ -340,50 +340,65 @@
               <input type="text" [(ngModel)]="buscaTexto" placeholder="Pesquisar na mensagem..." (keyup.enter)="aplicarBusca()" />
             </div>
 
-            <div class="filtro-grupo">
-              <div class="filtro-grupo-titulo">Escola</div>
-              <input class="filtro-busca" type="text" placeholder="Pesquisar escola..." [(ngModel)]="buscaEscola" />
-              <div class="filtro-lista">
-                @for (e of escolasFiltradas; track e) {
-                  <div class="filtro-item" (click)="toggleEscola(e)">
-                    <mat-icon>{{ filtroEscolas.has(e) ? 'check_box' : 'check_box_outline_blank' }}</mat-icon>
-                    <span>{{ e }}</span>
-                  </div>
-                } @empty {
-                  <span class="filtro-vazio">Nenhuma escola encontrada</span>
-                }
+            <button mat-stroked-button class="filtro-dropdown-btn" [matMenuTriggerFor]="menuEscola" [matBadge]="filtroEscolas.size" [matBadgeHidden]="filtroEscolas.size === 0" matBadgeColor="accent">
+              <mat-icon>school</mat-icon>
+              Escola
+            </button>
+            <mat-menu #menuEscola="matMenu" class="filtro-menu" (click)="$event.stopPropagation()">
+              <div class="filtro-menu-conteudo" (click)="$event.stopPropagation()">
+                <input class="filtro-busca" type="text" placeholder="Pesquisar escola..." [(ngModel)]="buscaEscola" (click)="$event.stopPropagation()" />
+                <div class="filtro-lista">
+                  @for (e of escolasFiltradas; track e) {
+                    <div class="filtro-item" (click)="$event.stopPropagation(); toggleEscola(e)">
+                      <mat-icon>{{ filtroEscolas.has(e) ? 'check_box' : 'check_box_outline_blank' }}</mat-icon>
+                      <span>{{ e }}</span>
+                    </div>
+                  } @empty {
+                    <span class="filtro-vazio">Nenhuma escola encontrada</span>
+                  }
+                </div>
               </div>
-            </div>
+            </mat-menu>
 
-            <div class="filtro-grupo">
-              <div class="filtro-grupo-titulo">Responsavel</div>
-              <input class="filtro-busca" type="text" placeholder="Pesquisar responsavel..." [(ngModel)]="buscaResponsavel" />
-              <div class="filtro-lista">
-                @for (r of responsaveisFiltrados; track r.usuarioId) {
-                  <div class="filtro-item" (click)="toggleResponsavel(r.usuarioId)">
-                    <mat-icon>{{ filtroResponsaveis.has(r.usuarioId) ? 'check_box' : 'check_box_outline_blank' }}</mat-icon>
-                    <span>{{ r.nome }}</span>
-                  </div>
-                } @empty {
-                  <span class="filtro-vazio">Nenhum responsavel encontrado</span>
-                }
+            <button mat-stroked-button class="filtro-dropdown-btn" [matMenuTriggerFor]="menuResponsavel" [matBadge]="filtroResponsaveis.size" [matBadgeHidden]="filtroResponsaveis.size === 0" matBadgeColor="accent">
+              <mat-icon>person</mat-icon>
+              Responsavel
+            </button>
+            <mat-menu #menuResponsavel="matMenu" class="filtro-menu" (click)="$event.stopPropagation()">
+              <div class="filtro-menu-conteudo" (click)="$event.stopPropagation()">
+                <input class="filtro-busca" type="text" placeholder="Pesquisar responsavel..." [(ngModel)]="buscaResponsavel" (click)="$event.stopPropagation()" />
+                <div class="filtro-lista">
+                  @for (r of responsaveisFiltrados; track r.usuarioId) {
+                    <div class="filtro-item" (click)="$event.stopPropagation(); toggleResponsavel(r.usuarioId)">
+                      <mat-icon>{{ filtroResponsaveis.has(r.usuarioId) ? 'check_box' : 'check_box_outline_blank' }}</mat-icon>
+                      <span>{{ r.nome }}</span>
+                    </div>
+                  } @empty {
+                    <span class="filtro-vazio">Nenhum responsavel encontrado</span>
+                  }
+                </div>
               </div>
-            </div>
+            </mat-menu>
 
-            <div class="filtro-grupo">
-              <div class="filtro-grupo-titulo">Quem enviou</div>
-              <input class="filtro-busca" type="text" placeholder="Pesquisar autor..." [(ngModel)]="buscaAutor" />
-              <div class="filtro-lista">
-                @for (a of autoresFiltrados; track a.usuarioId) {
-                  <div class="filtro-item" (click)="toggleAutor(a.usuarioId)">
-                    <mat-icon>{{ filtroAutores.has(a.usuarioId) ? 'check_box' : 'check_box_outline_blank' }}</mat-icon>
-                    <span>{{ a.nome }}</span>
-                  </div>
-                } @empty {
-                  <span class="filtro-vazio">Nenhum autor encontrado</span>
-                }
+            <button mat-stroked-button class="filtro-dropdown-btn" [matMenuTriggerFor]="menuAutor" [matBadge]="filtroAutores.size" [matBadgeHidden]="filtroAutores.size === 0" matBadgeColor="accent">
+              <mat-icon>edit</mat-icon>
+              Quem enviou
+            </button>
+            <mat-menu #menuAutor="matMenu" class="filtro-menu" (click)="$event.stopPropagation()">
+              <div class="filtro-menu-conteudo" (click)="$event.stopPropagation()">
+                <input class="filtro-busca" type="text" placeholder="Pesquisar autor..." [(ngModel)]="buscaAutor" (click)="$event.stopPropagation()" />
+                <div class="filtro-lista">
+                  @for (a of autoresFiltrados; track a.usuarioId) {
+                    <div class="filtro-item" (click)="$event.stopPropagation(); toggleAutor(a.usuarioId)">
+                      <mat-icon>{{ filtroAutores.has(a.usuarioId) ? 'check_box' : 'check_box_outline_blank' }}</mat-icon>
+                      <span>{{ a.nome }}</span>
+                    </div>
+                  } @empty {
+                    <span class="filtro-vazio">Nenhum autor encontrado</span>
+                  }
+                </div>
               </div>
-            </div>
+            </mat-menu>
           </section>
 
           <section class="filtro-card">

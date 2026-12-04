@@ -367,6 +367,22 @@
   text-align: center;
 }
 
+.filtro-dropdown-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.78rem;
+}
+
+.filtro-menu-conteudo {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding: 0.6rem;
+  min-width: 240px;
+  max-width: 300px;
+}
+
 .filtro-limpar {
   display: inline-flex;
   align-items: center;
