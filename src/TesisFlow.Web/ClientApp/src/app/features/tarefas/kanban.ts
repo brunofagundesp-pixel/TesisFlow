@@ -377,7 +377,8 @@ export class KanbanComponent implements OnInit, OnDestroy {
       tarefas = tarefas.filter(t =>
         t.titulo.toLowerCase().includes(termo) ||
         (t.chave?.toLowerCase() ?? '').includes(termo) ||
-        (t.descricao?.toLowerCase() ?? '').includes(termo)
+        (t.descricao?.toLowerCase() ?? '').includes(termo) ||
+        (t.colegioNome?.toLowerCase() ?? '').includes(termo)
       );
     }
 

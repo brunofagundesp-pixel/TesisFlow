@@ -39,7 +39,7 @@
     <div class="kanban-filtros">
       <div class="quadro-search">
         <mat-icon class="quadro-search-icon">search</mat-icon>
-        <input type="text" class="quadro-search-input" placeholder="Pesquisar no quadro" [(ngModel)]="termoBusca" (input)="aplicarFiltros()" />
+        <input type="text" class="quadro-search-input" placeholder="Pesquisar no quadro (título, código, colégio)" [(ngModel)]="termoBusca" (input)="aplicarFiltros()" />
         @if (termoBusca) {
           <button class="quadro-search-clear" (click)="termoBusca=''; aplicarFiltros()">
             <mat-icon>close</mat-icon>

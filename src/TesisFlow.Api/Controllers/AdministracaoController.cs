@@ -58,7 +58,7 @@ public class AdministracaoController : ControllerBase
         if (!string.IsNullOrWhiteSpace(busca))
         {
             var termo = busca.Trim();
-            tarefasBase = tarefasBase.Where(t => t.Titulo.Contains(termo) || (t.Chave != null && t.Chave.Contains(termo)));
+            tarefasBase = tarefasBase.Where(t => t.Titulo.Contains(termo) || (t.Chave != null && t.Chave.Contains(termo)) || (t.ColegioNome != null && t.ColegioNome.Contains(termo)));
         }
         if (usuarioId.HasValue)
         {
