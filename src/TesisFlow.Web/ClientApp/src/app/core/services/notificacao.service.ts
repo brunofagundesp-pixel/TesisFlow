@@ -91,6 +91,7 @@ export class NotificacaoService {
   private hubConnection: signalR.HubConnection | null = null;
 
   private notificationSound = new Audio('/sounds/notification-new.mp3');
+  private snapchatSound = new Audio('/sounds/snapchat-notification.mp3');
   private audioDesbloqueado = false;
 
   private _notificacoes = signal<Notificacao[]>([]);
@@ -107,6 +108,8 @@ export class NotificacaoService {
 
   constructor() {
     this.notificationSound.preload = 'auto';
+    this.snapchatSound.preload = 'auto';
+    this.snapchatSound.volume = 0.5;
   }
 
   private get filtroAtual(): FiltroNotificacao {
@@ -208,6 +211,15 @@ export class NotificacaoService {
           this.notificationSound.volume = 0.5;
         })
         .catch(() => {});
+      this.snapchatSound.volume = 0;
+      this.snapchatSound.currentTime = 0;
+      this.snapchatSound.play()
+        .then(() => {
+          this.snapchatSound.pause();
+          this.snapchatSound.currentTime = 0;
+          this.snapchatSound.volume = 0.5;
+        })
+        .catch(() => {});
       window.removeEventListener('pointerdown', desbloquear);
       window.removeEventListener('keydown', desbloquear);
       window.removeEventListener('touchstart', desbloquear);
@@ -220,6 +232,14 @@ export class NotificacaoService {
 
   private tocarSom(): void {
     const audio = this.notificationSound;
+    audio.currentTime = 0;
+    audio.volume = 0.5;
+    const play = audio.play();
+    if (play) play.catch(() => {});
+  }
+
+  private tocarSnapchat(): void {
+    const audio = this.snapchatSound;
     audio.currentTime = 0;
     audio.volume = 0.5;
     const play = audio.play();
@@ -242,7 +262,11 @@ export class NotificacaoService {
         ...lista,
       ]);
       this._novaNotificacao.next(normalizada);
-      this.tocarSom();
+      if (normalizada.tipo === 'comentario' || normalizada.tipo === 'mencao') {
+        this.tocarSnapchat();
+      } else {
+        this.tocarSom();
+      }
     });
 
     this.hubConnection.start().catch(err => console.warn('SignalR erro:', err));
