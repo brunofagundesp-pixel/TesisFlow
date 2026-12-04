@@ -1,25 +1,27 @@
-import { Injectable, signal, effect, inject } from '@angular/core';
+import { Injectable, signal, inject, OnDestroy } from '@angular/core';
+import { Subscription } from 'rxjs';
 import { ComentarioService } from '../../features/tarefas/comentario.service';
 import { NotificacaoService } from './notificacao.service';
 
 @Injectable({ providedIn: 'root' })
-export class ParaVoceComentariosService {
+export class ParaVoceComentariosService implements OnDestroy {
   private _novos = signal(0);
   readonly novos = this._novos.asReadonly();
   private inicializado = false;
   private notificacaoService = inject(NotificacaoService);
   private ultimoNotifId = 0;
+  private sub?: Subscription;
 
   constructor(private comentarioService: ComentarioService) {
-    effect(() => {
-      const lista = this.notificacaoService.notificacoes();
-      const relevantes = lista.filter(n => n.tipo === 'comentario' || n.tipo === 'mencao');
-      const maisRecente = relevantes.length ? Math.max(...relevantes.map(n => n.id)) : 0;
-      if (this.inicializado && maisRecente > this.ultimoNotifId) {
+    this.sub = this.notificacaoService.novaNotificacao$.subscribe(n => {
+      if (n.tipo === 'comentario' || n.tipo === 'mencao') {
         this.recarregar();
       }
-      this.ultimoNotifId = Math.max(this.ultimoNotifId, maisRecente);
     });
+  }
+
+  ngOnDestroy(): void {
+    this.sub?.unsubscribe();
   }
 
   atualizar(naoVisualizados: number): void {

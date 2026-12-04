@@ -1,4 +1,5 @@
 import { Injectable, signal, inject } from '@angular/core';
+import { Subject } from 'rxjs';
 import { HttpClient } from '@angular/common/http';
 import * as signalR from '@microsoft/signalr';
 import { AuthService } from './auth.service';
@@ -93,6 +94,8 @@ export class NotificacaoService {
   private audioDesbloqueado = false;
 
   private _notificacoes = signal<Notificacao[]>([]);
+  private _novaNotificacao = new Subject<Notificacao>();
+  readonly novaNotificacao$ = this._novaNotificacao.asObservable();
 
   readonly notificacoes = this._notificacoes.asReadonly();
   readonly filtroTipo = signal<TipoFiltroNotificacao>('todas');
@@ -233,10 +236,12 @@ export class NotificacaoService {
       .build();
 
     this.hubConnection.on('ReceberNotificacao', (notificacao: NotificacaoRaw) => {
+      const normalizada = normalizar(notificacao);
       this._notificacoes.update(lista => [
-        normalizar(notificacao),
+        normalizada,
         ...lista,
       ]);
+      this._novaNotificacao.next(normalizada);
       this.tocarSom();
     });
 
