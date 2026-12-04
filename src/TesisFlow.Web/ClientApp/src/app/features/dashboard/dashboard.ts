@@ -55,10 +55,13 @@ export class DashboardComponent implements OnInit, OnDestroy {
   comentariosRecentes: ComentarioCaixa[] = [];
   filtroInteracao: FiltroInteracao | null = null;
   filtroTarefa: FiltroTarefa | null = null;
-  filtroEscola: string | null = null;
-  filtroResponsavel: number | null = null;
-  filtroAutor: number | null = null;
+  filtroEscolas: Set<string> = new Set();
+  filtroResponsaveis: Set<number> = new Set();
+  filtroAutores: Set<number> = new Set();
   buscaTexto = '';
+  buscaEscola = '';
+  buscaResponsavel = '';
+  buscaAutor = '';
   opcoesEscolas: string[] = [];
   opcoesResponsaveis: { usuarioId: number; nome: string }[] = [];
   opcoesAutores: { usuarioId: number; nome: string }[] = [];
@@ -170,7 +173,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
   }
 
   temFiltroAtivo(): boolean {
-    return !!(this.filtroInteracao || this.filtroTarefa || this.filtroEscola || this.filtroResponsavel || this.filtroAutor || this.buscaTexto.trim());
+    return !!(this.filtroInteracao || this.filtroTarefa || this.filtroEscolas.size || this.filtroResponsaveis.size || this.filtroAutores.size || this.buscaTexto.trim());
   }
 
   descricaoFiltros(): string {
@@ -181,9 +184,9 @@ export class DashboardComponent implements OnInit, OnDestroy {
     if (this.filtroInteracao === 'respondidos') rotulos.push('Ja respondi');
     if (this.filtroTarefa === 'recentes') rotulos.push('Ultimas 24 horas');
     if (this.filtroTarefa === 'anexos') rotulos.push('Com anexos');
-    if (this.filtroEscola) rotulos.push('Escola: ' + this.filtroEscola);
-    if (this.filtroResponsavel) rotulos.push('Responsavel filtrado');
-    if (this.filtroAutor) rotulos.push('Autor filtrado');
+    if (this.filtroEscolas.size) rotulos.push('Escolas: ' + this.filtroEscolas.size);
+    if (this.filtroResponsaveis.size) rotulos.push('Responsaveis: ' + this.filtroResponsaveis.size);
+    if (this.filtroAutores.size) rotulos.push('Autores: ' + this.filtroAutores.size);
     if (this.buscaTexto.trim()) rotulos.push('Busca: ' + this.buscaTexto.trim());
     return rotulos.join(' + ');
   }
@@ -198,25 +201,41 @@ export class DashboardComponent implements OnInit, OnDestroy {
     this.recarregarCaixa();
   }
 
-  selecionarEscola(valor: string | null): void {
-    this.filtroEscola = valor && valor !== 'todos' ? valor : null;
+  toggleEscola(nome: string): void {
+    if (this.filtroEscolas.has(nome)) this.filtroEscolas.delete(nome); else this.filtroEscolas.add(nome);
+    this.filtroEscolas = new Set(this.filtroEscolas);
     this.recarregarCaixa();
   }
 
-  selecionarResponsavel(valor: string | null): void {
-    const n = valor ? Number(valor) : NaN;
-    this.filtroResponsavel = Number.isFinite(n) && n > 0 ? n : null;
+  toggleResponsavel(id: number): void {
+    if (this.filtroResponsaveis.has(id)) this.filtroResponsaveis.delete(id); else this.filtroResponsaveis.add(id);
+    this.filtroResponsaveis = new Set(this.filtroResponsaveis);
     this.recarregarCaixa();
   }
 
-  selecionarAutor(valor: string | null): void {
-    const n = valor ? Number(valor) : NaN;
-    this.filtroAutor = Number.isFinite(n) && n > 0 ? n : null;
+  toggleAutor(id: number): void {
+    if (this.filtroAutores.has(id)) this.filtroAutores.delete(id); else this.filtroAutores.add(id);
+    this.filtroAutores = new Set(this.filtroAutores);
     this.recarregarCaixa();
   }
 
   aplicarBusca(): void {
     this.recarregarCaixa();
+  }
+
+  get escolasFiltradas(): string[] {
+    const q = this.buscaEscola.trim().toLowerCase();
+    return q ? this.opcoesEscolas.filter(e => e.toLowerCase().includes(q)) : this.opcoesEscolas;
+  }
+
+  get responsaveisFiltrados(): { usuarioId: number; nome: string }[] {
+    const q = this.buscaResponsavel.trim().toLowerCase();
+    return q ? this.opcoesResponsaveis.filter(r => r.nome.toLowerCase().includes(q)) : this.opcoesResponsaveis;
+  }
+
+  get autoresFiltrados(): { usuarioId: number; nome: string }[] {
+    const q = this.buscaAutor.trim().toLowerCase();
+    return q ? this.opcoesAutores.filter(a => a.nome.toLowerCase().includes(q)) : this.opcoesAutores;
   }
 
   carregarOpcoesFiltro(): void {
@@ -235,10 +254,13 @@ export class DashboardComponent implements OnInit, OnDestroy {
     if (!this.temFiltroAtivo()) return;
     this.filtroInteracao = null;
     this.filtroTarefa = null;
-    this.filtroEscola = null;
-    this.filtroResponsavel = null;
-    this.filtroAutor = null;
+    this.filtroEscolas.clear();
+    this.filtroResponsaveis.clear();
+    this.filtroAutores.clear();
     this.buscaTexto = '';
+    this.buscaEscola = '';
+    this.buscaResponsavel = '';
+    this.buscaAutor = '';
     this.recarregarCaixa();
   }
 
@@ -250,9 +272,9 @@ export class DashboardComponent implements OnInit, OnDestroy {
       take: 20,
       interacao: this.filtroInteracao,
       tarefa: this.filtroTarefa,
-      escola: this.filtroEscola,
-      responsavel: this.filtroResponsavel,
-      autor: this.filtroAutor,
+      escola: Array.from(this.filtroEscolas),
+      responsavel: Array.from(this.filtroResponsaveis),
+      autor: Array.from(this.filtroAutores),
       busca: this.buscaTexto.trim() || null,
     }).subscribe({
       next: r => {
@@ -589,9 +611,9 @@ export class DashboardComponent implements OnInit, OnDestroy {
       take: 20,
       interacao: this.filtroInteracao,
       tarefa: this.filtroTarefa,
-      escola: this.filtroEscola,
-      responsavel: this.filtroResponsavel,
-      autor: this.filtroAutor,
+      escola: Array.from(this.filtroEscolas),
+      responsavel: Array.from(this.filtroResponsaveis),
+      autor: Array.from(this.filtroAutores),
       busca: this.buscaTexto.trim() || null,
     }).subscribe({
       next: r => {
@@ -621,7 +643,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
     this.carregando = true;
     forkJoin({
       tarefas: this.tarefaService.listarDashboard(),
-      caixa: this.comentarioService.caixaDeEntrada({ take: 20, interacao: this.filtroInteracao, tarefa: this.filtroTarefa, escola: this.filtroEscola, responsavel: this.filtroResponsavel, autor: this.filtroAutor, busca: this.buscaTexto.trim() || null }),
+      caixa: this.comentarioService.caixaDeEntrada({ take: 20, interacao: this.filtroInteracao, tarefa: this.filtroTarefa, escola: Array.from(this.filtroEscolas), responsavel: Array.from(this.filtroResponsaveis), autor: Array.from(this.filtroAutores), busca: this.buscaTexto.trim() || null }),
     }).subscribe({
       next: ({ tarefas, caixa }) => {
         this.todasTarefas = tarefas;

@@ -17,9 +17,9 @@ export class ComentarioService {
     params.set('take', String(opcoes.take ?? 20));
     if (opcoes.interacao) params.set('interacao', opcoes.interacao);
     if (opcoes.tarefa) params.set('tarefa', opcoes.tarefa);
-    if (opcoes.escola) params.set('escola', opcoes.escola);
-    if (opcoes.responsavel) params.set('responsavel', String(opcoes.responsavel));
-    if (opcoes.autor) params.set('autor', String(opcoes.autor));
+    if (opcoes.escola && opcoes.escola.length) opcoes.escola.forEach(v => params.append('escola', v));
+    if (opcoes.responsavel && opcoes.responsavel.length) opcoes.responsavel.forEach(v => params.append('responsavel', String(v)));
+    if (opcoes.autor && opcoes.autor.length) opcoes.autor.forEach(v => params.append('autor', String(v)));
     if (opcoes.busca) params.set('busca', opcoes.busca);
     return this.api.get<CaixaEntradaComentarios>(`Comentarios/caixa-de-entrada?${params.toString()}`);
   }
@@ -73,9 +73,9 @@ export interface CaixaEntradaOpcoes {
   take?: number;
   interacao?: FiltroInteracao | null;
   tarefa?: FiltroTarefa | null;
-  escola?: string | null;
-  responsavel?: number | null;
-  autor?: number | null;
+  escola?: string[] | null;
+  responsavel?: number[] | null;
+  autor?: number[] | null;
   busca?: string | null;
 }
 

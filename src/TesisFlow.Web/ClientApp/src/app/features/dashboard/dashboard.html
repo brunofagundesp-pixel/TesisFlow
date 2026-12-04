@@ -340,29 +340,50 @@
               <input type="text" [(ngModel)]="buscaTexto" placeholder="Pesquisar na mensagem..." (keyup.enter)="aplicarBusca()" />
             </div>
 
-            <label class="filtro-select-rotulo">Escola</label>
-            <select class="filtro-select" [ngModel]="filtroEscola || 'todos'" (ngModelChange)="selecionarEscola($event)">
-              <option value="todos">Todas as escolas</option>
-              @for (e of opcoesEscolas; track e) {
-                <option [value]="e">{{ e }}</option>
-              }
-            </select>
+            <div class="filtro-grupo">
+              <div class="filtro-grupo-titulo">Escola</div>
+              <input class="filtro-busca" type="text" placeholder="Pesquisar escola..." [(ngModel)]="buscaEscola" />
+              <div class="filtro-lista">
+                @for (e of escolasFiltradas; track e) {
+                  <div class="filtro-item" (click)="toggleEscola(e)">
+                    <mat-icon>{{ filtroEscolas.has(e) ? 'check_box' : 'check_box_outline_blank' }}</mat-icon>
+                    <span>{{ e }}</span>
+                  </div>
+                } @empty {
+                  <span class="filtro-vazio">Nenhuma escola encontrada</span>
+                }
+              </div>
+            </div>
 
-            <label class="filtro-select-rotulo">Responsavel</label>
-            <select class="filtro-select" [ngModel]="filtroResponsavel ? filtroResponsavel.toString() : 'todos'" (ngModelChange)="selecionarResponsavel($event)">
-              <option value="todos">Todos os responsaveis</option>
-              @for (r of opcoesResponsaveis; track r.usuarioId) {
-                <option [value]="r.usuarioId">{{ r.nome }}</option>
-              }
-            </select>
+            <div class="filtro-grupo">
+              <div class="filtro-grupo-titulo">Responsavel</div>
+              <input class="filtro-busca" type="text" placeholder="Pesquisar responsavel..." [(ngModel)]="buscaResponsavel" />
+              <div class="filtro-lista">
+                @for (r of responsaveisFiltrados; track r.usuarioId) {
+                  <div class="filtro-item" (click)="toggleResponsavel(r.usuarioId)">
+                    <mat-icon>{{ filtroResponsaveis.has(r.usuarioId) ? 'check_box' : 'check_box_outline_blank' }}</mat-icon>
+                    <span>{{ r.nome }}</span>
+                  </div>
+                } @empty {
+                  <span class="filtro-vazio">Nenhum responsavel encontrado</span>
+                }
+              </div>
+            </div>
 
-            <label class="filtro-select-rotulo">Quem enviou</label>
-            <select class="filtro-select" [ngModel]="filtroAutor ? filtroAutor.toString() : 'todos'" (ngModelChange)="selecionarAutor($event)">
-              <option value="todos">Todos os autores</option>
-              @for (a of opcoesAutores; track a.usuarioId) {
-                <option [value]="a.usuarioId">{{ a.nome }}</option>
-              }
-            </select>
+            <div class="filtro-grupo">
+              <div class="filtro-grupo-titulo">Quem enviou</div>
+              <input class="filtro-busca" type="text" placeholder="Pesquisar autor..." [(ngModel)]="buscaAutor" />
+              <div class="filtro-lista">
+                @for (a of autoresFiltrados; track a.usuarioId) {
+                  <div class="filtro-item" (click)="toggleAutor(a.usuarioId)">
+                    <mat-icon>{{ filtroAutores.has(a.usuarioId) ? 'check_box' : 'check_box_outline_blank' }}</mat-icon>
+                    <span>{{ a.nome }}</span>
+                  </div>
+                } @empty {
+                  <span class="filtro-vazio">Nenhum autor encontrado</span>
+                }
+              </div>
+            </div>
           </section>
 
           <section class="filtro-card">

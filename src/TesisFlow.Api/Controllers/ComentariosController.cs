@@ -132,9 +132,9 @@ namespace TesisFlow.Api.Controllers
             [FromQuery] int take = 20,
             [FromQuery] string? interacao = null,
             [FromQuery] string? tarefa = null,
-            [FromQuery] string? escola = null,
-            [FromQuery] int? responsavel = null,
-            [FromQuery] int? autor = null,
+            [FromQuery] List<string>? escola = null,
+            [FromQuery] List<int>? responsavel = null,
+            [FromQuery] List<int>? autor = null,
             [FromQuery] string? busca = null)
         {
             var usuarioId = UsuarioAtual();
@@ -157,12 +157,15 @@ namespace TesisFlow.Api.Controllers
             var baseElegivel = _context.Comentarios.AsNoTracking()
                 .Where(c => c.Ativo && c.TarefaId != null && c.Tarefa!.Ativo && c.UsuarioId != usuarioId && c.DataCriacao >= desde);
 
-            if (!string.IsNullOrWhiteSpace(escola))
-                baseElegivel = baseElegivel.Where(c => c.Tarefa!.ColegioNome != null && c.Tarefa.ColegioNome.Contains(escola));
-            if (responsavel.HasValue && responsavel.Value > 0)
-                baseElegivel = baseElegivel.Where(c => c.Tarefa!.TarefaResponsaveis.Any(r => r.UsuarioId == responsavel.Value));
-            if (autor.HasValue && autor.Value > 0)
-                baseElegivel = baseElegivel.Where(c => c.UsuarioId == autor.Value);
+            var escolas = (escola ?? new List<string>()).Where(s => !string.IsNullOrWhiteSpace(s)).Distinct().ToList();
+            var responsaveis = (responsavel ?? new List<int>()).Where(x => x > 0).Distinct().ToList();
+            var autores = (autor ?? new List<int>()).Where(x => x > 0).Distinct().ToList();
+            if (escolas.Count > 0)
+                baseElegivel = baseElegivel.Where(c => c.Tarefa!.ColegioNome != null && escolas.Contains(c.Tarefa!.ColegioNome));
+            if (responsaveis.Count > 0)
+                baseElegivel = baseElegivel.Where(c => c.Tarefa!.TarefaResponsaveis.Any(r => responsaveis.Contains(r.UsuarioId)));
+            if (autores.Count > 0)
+                baseElegivel = baseElegivel.Where(c => autores.Contains(c.UsuarioId));
             if (!string.IsNullOrWhiteSpace(busca))
                 baseElegivel = baseElegivel.Where(c => c.Texto.Contains(busca));
 
