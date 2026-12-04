@@ -342,7 +342,7 @@ export class AppLayoutComponent implements OnInit, OnDestroy {
     this.callService.inicializar();
     this.meuDiaService.inicializar();
     this.paraVoceComentarios.recarregar();
-    this.paraVocePoll = setInterval(() => this.paraVoceComentarios.recarregar(), 60000);
+    this.paraVocePoll = setInterval(() => this.paraVoceComentarios.recarregar(), 15000);
 
     this.searchSub = this.searchControl.valueChanges.pipe(
       debounceTime(150),
