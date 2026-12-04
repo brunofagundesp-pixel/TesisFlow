@@ -234,20 +234,23 @@ export class TarefaDetalheModalComponent {
 
   onComentarioInput(event: Event): void {
     const el = event.target as HTMLElement;
-    const text = el.textContent || '';
     const selection = window.getSelection();
     if (!selection || !selection.rangeCount) { this.mostrarMencaoDropdown = false; return; }
 
     const range = selection.getRangeAt(0);
-    const textBeforeCursor = text.substring(0, range.startOffset);
-    const atIndex = textBeforeCursor.lastIndexOf('@');
+    const node = range.startContainer;
+    if (node.nodeType !== Node.TEXT_NODE) { this.mostrarMencaoDropdown = false; return; }
 
-    if (atIndex === -1) { this.mostrarMencaoDropdown = false; return; }
+    const text = node.textContent || '';
+    const offset = range.startOffset;
+    const before = text.substring(0, offset);
+    const match = before.match(/@([^\s@]*)$/);
+    if (!match) { this.mostrarMencaoDropdown = false; return; }
 
-    const termo = textBeforeCursor.substring(atIndex + 1);
-    if (termo.includes(' ')) { this.mostrarMencaoDropdown = false; return; }
+    const atIndex = offset - match[0].length;
+    if (atIndex > 0 && !/\s/.test(text[atIndex - 1])) { this.mostrarMencaoDropdown = false; return; }
 
-    this.mencaoTermo = termo;
+    this.mencaoTermo = match[1];
     this.mostrarMencaoDropdown = true;
     this.posicionarMencao(el);
   }

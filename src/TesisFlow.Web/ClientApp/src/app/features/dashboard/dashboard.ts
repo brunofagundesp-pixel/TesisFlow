@@ -499,19 +499,21 @@ export class DashboardComponent implements OnInit, OnDestroy {
 
   onRespostaInput(event: Event): void {
     const el = event.target as HTMLElement;
-    const text = el.textContent || '';
     const selection = window.getSelection();
     if (!selection || !selection.rangeCount) { this.mostrarMencoesResposta = false; return; }
     const range = selection.getRangeAt(0);
-    const textBeforeCursor = text.substring(0, range.startOffset);
-    const at = textBeforeCursor.lastIndexOf('@');
-    if (at < 0) { this.mostrarMencoesResposta = false; return; }
-    const termo = textBeforeCursor.substring(at + 1);
-    if (termo.includes(' ')) { this.mostrarMencoesResposta = false; return; }
-    this.mencaoStartResposta = at;
-    this.mencaoTermoResposta = termo;
+    const node = range.startContainer;
+    if (node.nodeType !== Node.TEXT_NODE) { this.mostrarMencoesResposta = false; return; }
+    const text = node.textContent || '';
+    const offset = range.startOffset;
+    const before = text.substring(0, offset);
+    const match = before.match(/@([^\s@]*)$/);
+    if (!match) { this.mostrarMencoesResposta = false; return; }
+    const atIndex = offset - match[0].length;
+    if (atIndex > 0 && !/\s/.test(text[atIndex - 1])) { this.mostrarMencoesResposta = false; return; }
+    this.mencaoTermoResposta = match[1];
     this.mostrarMencoesResposta = true;
-    this.respostaTexto = text;
+    this.respostaTexto = (el.textContent || '').trim();
   }
 
   selecionarMencaoResposta(membro: MembroMencao): void {
