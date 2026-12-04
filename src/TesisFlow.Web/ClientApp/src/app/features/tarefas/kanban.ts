@@ -138,10 +138,11 @@ export class KanbanComponent implements OnInit, OnDestroy {
   filtroResponsavel = new Set<number>();
   filtroEscola = new Set<string>();
   filtroContato = new Set<string>();
+  filtroPeriodo: string | null = null;
   escolaBusca = '';
   contatoBusca = '';
 
-  filtroCategoriaAtiva: 'status' | 'prioridade' | 'tipo' | 'responsavel' | 'escola' | 'contato' = 'status';
+  filtroCategoriaAtiva: 'status' | 'prioridade' | 'tipo' | 'responsavel' | 'escola' | 'contato' | 'periodo' = 'status';
 
   readonly statusEntries: [number, string][] = [
     [StatusTarefa.Backlog, 'Backlog'],
@@ -157,10 +158,45 @@ export class KanbanComponent implements OnInit, OnDestroy {
     [PrioridadeTarefa.Alta, 'Alta'],
     [PrioridadeTarefa.Critica, 'Critica'],
   ];
+
+  readonly periodoOpcoes: { key: string; label: string }[] = [
+    { key: 'hoje', label: 'Hoje' },
+    { key: 'ontem', label: 'Ontem' },
+    { key: '7d', label: 'Últimos 7 dias' },
+    { key: '30d', label: 'Últimos 30 dias' },
+    { key: 'mes', label: 'Este mês' },
+    { key: 'ano', label: 'Este ano' },
+  ];
+
+  periodoRange(key: string): { inicio: Date; fim: Date } {
+    const now = new Date();
+    const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, 0, 0, 0);
+    const endOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate(), 23, 59, 59, 999);
+    if (key === 'hoje') return { inicio: startOfDay(now), fim: endOfDay(now) };
+    if (key === 'ontem') {
+      const d = new Date(now); d.setDate(d.getDate() - 1);
+      return { inicio: startOfDay(d), fim: endOfDay(d) };
+    }
+    if (key === '7d') {
+      const d = new Date(now); d.setDate(d.getDate() - 6);
+      return { inicio: startOfDay(d), fim: endOfDay(now) };
+    }
+    if (key === '30d') {
+      const d = new Date(now); d.setDate(d.getDate() - 29);
+      return { inicio: startOfDay(d), fim: endOfDay(now) };
+    }
+    if (key === 'mes') {
+      return { inicio: new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0, 0), fim: endOfDay(now) };
+    }
+    if (key === 'ano') {
+      return { inicio: new Date(now.getFullYear(), 0, 1, 0, 0, 0, 0), fim: endOfDay(now) };
+    }
+    return { inicio: startOfDay(now), fim: endOfDay(now) };
+  }
   categorias: Categoria[] = [];
 
   get filtroCount(): number {
-    return this.filtroStatus.size + this.filtroPrioridade.size + this.filtroTipo.size + this.filtroResponsavel.size + this.filtroEscola.size + this.filtroContato.size;
+    return this.filtroStatus.size + this.filtroPrioridade.size + this.filtroTipo.size + this.filtroResponsavel.size + this.filtroEscola.size + this.filtroContato.size + (this.filtroPeriodo ? 1 : 0);
   }
 
   get escolasDisponiveis(): string[] {
@@ -401,6 +437,15 @@ export class KanbanComponent implements OnInit, OnDestroy {
       tarefas = tarefas.filter(t => t.contatoNome && this.filtroContato.has(t.contatoNome));
     }
 
+    if (this.filtroPeriodo) {
+      const range = this.periodoRange(this.filtroPeriodo);
+      tarefas = tarefas.filter(t => {
+        if (!t.dataConclusao) return false;
+        const d = new Date(t.dataConclusao);
+        return d >= range.inicio && d <= range.fim;
+      });
+    }
+
     if (this.somenteMinhas) {
       const uid = this.auth.usuario()?.id;
       if (uid != null) {
@@ -519,6 +564,7 @@ export class KanbanComponent implements OnInit, OnDestroy {
     this.filtroResponsavel.clear();
     this.filtroEscola.clear();
     this.filtroContato.clear();
+    this.filtroPeriodo = null;
     this.escolaBusca = '';
     this.contatoBusca = '';
     this.aplicarFiltros();

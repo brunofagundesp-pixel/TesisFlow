@@ -91,6 +91,10 @@
               <span>Contato</span>
               @if (filtroContato.size > 0) { <span class="filtro-cat-count">{{ filtroContato.size }}</span> }
             </div>
+            <div class="filtro-cat" [class.filtro-cat--active]="filtroCategoriaAtiva === 'periodo'" (click)="$event.stopPropagation(); filtroCategoriaAtiva = 'periodo'">
+              <span>Conclusao</span>
+              @if (filtroPeriodo) { <span class="filtro-cat-count">1</span> }
+            </div>
           </div>
 
           <div class="filtro-painel">
@@ -153,6 +157,23 @@
                   </div>
                 } @empty {
                   <span class="filtro-vazio">Nenhum contato encontrado</span>
+                }
+              </div>
+            }
+
+            @if (filtroCategoriaAtiva === 'periodo') {
+              <div class="filtro-lista">
+                @for (op of periodoOpcoes; track op.key) {
+                  <div class="filtro-item" (click)="$event.stopPropagation(); filtroPeriodo = op.key; aplicarFiltros()">
+                    <mat-icon>{{ filtroPeriodo === op.key ? 'radio_button_checked' : 'radio_button_unchecked' }}</mat-icon>
+                    <span>{{ op.label }}</span>
+                  </div>
+                }
+                @if (filtroPeriodo) {
+                  <div class="filtro-item" (click)="$event.stopPropagation(); filtroPeriodo = null; aplicarFiltros()">
+                    <mat-icon>filter_list_off</mat-icon>
+                    <span>Limpar período</span>
+                  </div>
                 }
               </div>
             }
