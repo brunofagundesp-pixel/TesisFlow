@@ -364,6 +364,13 @@ namespace TesisFlow.Api.Controllers
                                 destinatarios.Add(pai.UsuarioId);
                         }
 
+                        // Notifica tambem usuarios mencionados no texto (@mention).
+                        foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(dto.Texto ?? string.Empty, @"data-mention\s*=\s*['""]?(\d+)['""]?"))
+                        {
+                            if (int.TryParse(m.Groups[1].Value, out var mencionadoId) && mencionadoId != comentario.UsuarioId)
+                                destinatarios.Add(mencionadoId);
+                        }
+
                         var autorNome = criado.Usuario?.Nome ?? "Alguem";
                         var titulo = dto.ComentarioPaiId.HasValue
                             ? $"{autorNome} respondeu seu comentario em {tarefa.Chave}"
