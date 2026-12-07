@@ -529,6 +529,7 @@ export class AppLayoutComponent implements OnInit, OnDestroy {
     const dialogRef = this.dialog.open(TarefaDetalheModalComponent, {
       width: '1280px',
       maxWidth: '95vw',
+      disableClose: true,
       data: { tarefa, membros: [] },
     });
 

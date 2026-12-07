@@ -166,6 +166,8 @@ export class TarefaDetalheModalComponent {
     this.carregarComentarios();
     this.carregarAnexos();
     this.carregarHistorico();
+
+    this.dialogRef.backdropClick().subscribe(() => this.fechar());
   }
 
   carregarComentarios() {
@@ -752,6 +754,32 @@ export class TarefaDetalheModalComponent {
   }
 
   fechar() {
+    if (this.haAlteracoesNaoSalvas()) {
+      const confirmar = window.confirm('Voce esta escrevendo algo. Deseja realmente fechar?');
+      if (!confirmar) return;
+    }
     this.dialogRef.close();
+  }
+
+  haAlteracoesNaoSalvas(): boolean {
+    if (this.form?.dirty) return true;
+    const editors = Array.from(document.querySelectorAll('.editor-content')) as HTMLElement[];
+    return editors.some(ed => (ed.textContent || '').trim().length > 0);
+  }
+
+  @HostListener('document:keydown.escape', ['$event'])
+  onEscapeFechar(event: KeyboardEvent) {
+    if (this.mostrarMencaoDropdown) {
+      this.mostrarMencaoDropdown = false;
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
+    if (document.querySelector('.reacao-opcoes')) {
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    this.fechar();
   }
 }

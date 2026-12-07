@@ -146,6 +146,7 @@ export class MencaoDropdownComponent implements OnChanges {
       return;
     } else if (event.key === 'Escape') {
       event.preventDefault();
+      event.stopPropagation();
       this.fechar.emit();
     }
   }

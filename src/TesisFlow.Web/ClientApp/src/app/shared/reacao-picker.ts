@@ -118,9 +118,13 @@ export class ReacaoPickerComponent implements OnDestroy {
     }
   }
 
-  @HostListener('document:keydown.escape')
-  aoPressionarEsc(): void {
-    if (this.aberto) this.fechar();
+  @HostListener('document:keydown.escape', ['$event'])
+  aoPressionarEsc(event: KeyboardEvent): void {
+    if (this.aberto) {
+      event.preventDefault();
+      event.stopPropagation();
+      this.fechar();
+    }
   }
 
   private registrarScroll(): void {
