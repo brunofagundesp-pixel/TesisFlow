@@ -125,7 +125,7 @@ export class TarefaDetalheSidebarComponent implements OnChanges, OnDestroy {
 
   categorias: Categoria[] = [];
 
-  readonly apiUrl = 'http://localhost:5051/api';
+  readonly apiUrl = '/api';
 
   private subs: Subscription[] = [];
   private loaded = { comentarios: false, anexos: false, historico: false };

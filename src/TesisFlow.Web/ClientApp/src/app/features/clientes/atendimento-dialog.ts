@@ -45,7 +45,7 @@ interface EventoHistorico {
 })
 export class AtendimentoDialogComponent implements OnInit {
   readonly statusOptions = STATUS_CONTATO_OPTIONS;
-  readonly apiUrl = 'http://localhost:5051/api';
+  readonly apiUrl = '/api';
 
   editando: Atendimento;
 

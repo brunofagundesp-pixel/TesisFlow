@@ -646,7 +646,7 @@ export class TarefaDetalheModalComponent {
     return raw.map(r => ({ ...r, emoji: this.codeToEmoji[r.emoji] || r.emoji }));
   }
 
-  readonly apiUrl = 'http://localhost:5051/api';
+  readonly apiUrl = '/api';
 
   carregarAnexos() {
     this.anexoService.listar(this.tarefa.id).subscribe(a => {

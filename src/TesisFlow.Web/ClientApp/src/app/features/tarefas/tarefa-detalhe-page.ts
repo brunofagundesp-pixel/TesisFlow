@@ -58,7 +58,7 @@ export class TarefaDetalheComponent implements OnInit, OnDestroy {
   respondendoComentarioId: number | null = null; respostaHtml = '';
   minhaReacao: Record<number, string> = {}; reacoesMap: Record<number, Reacao[]> = {};
   atividadeTab: 'comentarios' | 'historico' = 'comentarios';
-  readonly apiUrl = 'http://localhost:5051/api';
+  readonly apiUrl = '/api';
   readonly emojis = ['👍', '❤️', '😄', '🎉', '😮', '😢'];
   readonly emojiToCode: Record<string, string> = { '👍': ':like:', '❤️': ':heart:', '😄': ':laugh:', '🎉': ':party:', '😮': ':wow:', '😢': ':sad:' };
   readonly codeToEmoji: Record<string, string> = { ':like:': '👍', ':heart:': '❤️', ':laugh:': '😄', ':party:': '🎉', ':wow:': '😮', ':sad:': '😢' };

@@ -42,7 +42,7 @@ import { normalizarTexto } from '../../core/utils/texto.util';
   styleUrl: './atendimento-crm-dialog.scss',
 })
 export class AtendimentoCrmDialogComponent implements OnInit, AfterViewInit {
-  readonly apiUrl = 'http://localhost:5051/api';
+  readonly apiUrl = '/api';
   readonly tipoOptions = TIPO_INTERACAO_OPTIONS;
   readonly canalOptions = CANAL_OPTIONS;
   readonly resultadoOptions = RESULTADO_OPTIONS;
